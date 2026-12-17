@@ -1,0 +1,7 @@
+# Arquivos de IDE e do sistema operacional na raiz do repositório.
+# Cada projeto (backend/, futuramente frontend/) tem o próprio .gitignore.
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
