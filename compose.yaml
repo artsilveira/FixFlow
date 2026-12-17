@@ -1,0 +1,17 @@
+# Banco para rodar a aplicação localmente, com dados que persistem entre execuções.
+# Não é necessário para os testes: o Testcontainers sobe o próprio PostgreSQL.
+services:
+  postgres:
+    image: postgres:18 # a mesma versão usada nos testes
+    environment:
+      POSTGRES_DB: fixflow
+      POSTGRES_USER: fixflow
+      POSTGRES_PASSWORD: fixflow # só para uso local
+    ports:
+      # 5433 no host para não disputar a porta 5432 com um PostgreSQL instalado na máquina.
+      - "5433:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+
+volumes:
+  postgres-data:

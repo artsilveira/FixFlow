@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: fixflow
+
+  # Valores padrão servem só ao ambiente local (compose.yaml, porta 5433).
+  # Em qualquer outro ambiente, defina DB_URL, DB_USERNAME e DB_PASSWORD.
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5433/fixflow}
+    username: ${DB_USERNAME:fixflow}
+    password: ${DB_PASSWORD:fixflow}
+
+  jpa:
+    # Sem conexão aberta durante a renderização da resposta: todo acesso
+    # ao banco acontece dentro dos services, na transação do caso de uso.
+    open-in-view: false
+    hibernate:
+      # O schema pertence ao Flyway. O Hibernate só confere o mapeamento.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          # Instantes trafegam em UTC, independentemente do fuso da máquina.
+          time_zone: UTC

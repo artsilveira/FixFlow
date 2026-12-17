@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+
+      # Ambiente de referência: o JDK do alvo do projeto (java.version no pom.xml).
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      # O runner do GitHub já tem Docker, que o Testcontainers usa nos testes de integração.
+      - name: Build e testes
+        run: ./mvnw -B verify
