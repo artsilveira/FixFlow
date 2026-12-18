@@ -26,7 +26,7 @@ export function DetalheOS() {
   const { usuario } = useSessao()
   const [os, setOs] = useState<OrdemServico | null>(null)
   const [erroAoCarregar, setErroAoCarregar] = useState('')
-  const [cancelando, setCancelando] = useState(false)
+  const [confirmando, setConfirmando] = useState<'cancelamento' | 'entrega' | null>(null)
   const acao = useEnvio()
 
   useEffect(() => {
@@ -42,7 +42,7 @@ export function DetalheOS() {
     let aceita = false
     await acao.enviar(async () => {
       setOs(await api<OrdemServico>(`${caminho}/${sufixo}`, { metodo, corpo: { ...corpo, versao: os!.versao } }))
-      setCancelando(false)
+      setConfirmando(null)
       aceita = true
     })
     return aceita
@@ -74,10 +74,19 @@ export function DetalheOS() {
           </p>
           <p className="text-sm text-mudo">
             Recebida em {formatarDataHora(os.criadoEm)}
-            {os.previsaoEntrega && `. Previsão de entrega: ${formatarData(os.previsaoEntrega)}`}
+            {os.entregueEm
+              ? `. Entregue em ${formatarDataHora(os.entregueEm)}`
+              : os.previsaoEntrega && `. Previsão de entrega: ${formatarData(os.previsaoEntrega)}`}
           </p>
+          {os.garantiaAte && (
+            <p className="mt-1 font-semibold">
+              Garantia até {formatarData(os.garantiaAte)} ({os.garantiaDias} dias)
+            </p>
+          )}
         </div>
       </div>
+
+      {os.retornoEmGarantia && <RetornoEmGarantia retorno={os.retornoEmGarantia} />}
 
       {acao.erro && (
         <div className="mb-6">
@@ -140,18 +149,37 @@ export function DetalheOS() {
                 Concluir sem conserto
               </Botao>
             )}
-            {podeCancelar && !cancelando && (
-              <Botao variante="texto" onClick={() => setCancelando(true)}>
+            {os.status === 'AGUARDANDO_RETIRADA' && !confirmando && (
+              <Botao onClick={() => setConfirmando('entrega')}>Entregar ao cliente</Botao>
+            )}
+            {os.garantiaAte && (
+              <Link
+                to={`/ordens/nova?cliente=${aparelho.clienteId}&equipamento=${aparelho.equipamentoId}&garantiaDe=${os.id}`}
+                className="rounded bg-grafite px-5 py-3 font-semibold text-white hover:bg-black"
+              >
+                Abrir OS de garantia
+              </Link>
+            )}
+            {podeCancelar && !confirmando && (
+              <Botao variante="texto" onClick={() => setConfirmando('cancelamento')}>
                 Cancelar OS
               </Botao>
             )}
           </section>
 
-          {cancelando && (
+          {confirmando === 'cancelamento' && (
             <Cancelamento
               enviando={acao.enviando}
               aoConfirmar={(motivo) => void executar('cancelar', { motivo })}
-              aoDesistir={() => setCancelando(false)}
+              aoDesistir={() => setConfirmando(null)}
+            />
+          )}
+          {confirmando === 'entrega' && (
+            <Entrega
+              reparado={os.resultado === 'REPARADO'}
+              enviando={acao.enviando}
+              aoConfirmar={(observacao) => void executar('entregar', { observacao })}
+              aoDesistir={() => setConfirmando(null)}
             />
           )}
         </div>
@@ -231,6 +259,58 @@ function Cancelamento({ enviando, aoConfirmar, aoDesistir }: PropsCancelamento) 
         </Botao>
       </div>
     </form>
+  )
+}
+
+type PropsEntrega = {
+  reparado: boolean
+  enviando: boolean
+  aoConfirmar: (observacao: string) => void
+  aoDesistir: () => void
+}
+
+function Entrega({ reparado, enviando, aoConfirmar, aoDesistir }: PropsEntrega) {
+  function aoEnviar(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault()
+    aoConfirmar(String(new FormData(evento.currentTarget).get('observacaoEntrega')))
+  }
+
+  return (
+    <form
+      onSubmit={aoEnviar}
+      aria-label="Entregar ao cliente"
+      className="mt-6 max-w-xl border-l-4 border-tapete bg-white p-6"
+    >
+      <p className="mb-4">
+        A entrega encerra a OS.
+        {reparado && ' A garantia começa a contar hoje.'}
+      </p>
+      <AreaDeTexto rotulo="Observação (opcional)" id="observacaoEntrega" maxLength={2000} rows={2} />
+      <div className="flex gap-3">
+        <Botao type="submit" disabled={enviando}>
+          Confirmar entrega
+        </Botao>
+        <Botao variante="texto" onClick={aoDesistir}>
+          Voltar
+        </Botao>
+      </div>
+    </form>
+  )
+}
+
+function RetornoEmGarantia({ retorno }: { retorno: NonNullable<OrdemServico['retornoEmGarantia']> }) {
+  return (
+    <p
+      className={`mb-8 max-w-3xl border-l-4 bg-white px-4 py-3 ${retorno.dentroDoPrazo ? 'border-tapete' : 'border-alerta'}`}
+    >
+      Retorno em garantia da{' '}
+      <Link to={`/ordens/${retorno.osOriginalId}`} className="font-semibold text-tapete hover:underline">
+        OS {numeroDaOS(retorno.numeroOriginal)}
+      </Link>
+      {retorno.dentroDoPrazo
+        ? `, dentro do prazo (garantia até ${formatarData(retorno.garantiaAte)}).`
+        : `, fora do prazo: a garantia terminou em ${formatarData(retorno.garantiaAte)}.`}
+    </p>
   )
 }
 

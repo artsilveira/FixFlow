@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -35,15 +36,19 @@ class OrdemServicoController {
 		this.service = service;
 	}
 
+	/** Sem cliente, a fila das OS abertas; com cliente, todas as OS dele. */
 	@GetMapping
-	List<OsNaFila> listarAbertas(@AuthenticationPrincipal UsuarioAutenticado usuario) {
-		return service.listarAbertas(usuario.empresaId());
+	List<OsNaFila> listar(@AuthenticationPrincipal UsuarioAutenticado usuario,
+			@RequestParam(required = false) Long clienteId) {
+		return clienteId == null ? service.listarAbertas(usuario.empresaId())
+				: service.listarDoCliente(usuario.empresaId(), clienteId);
 	}
 
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	OsResponse abrir(@AuthenticationPrincipal UsuarioAutenticado usuario, @Valid @RequestBody AbrirOsRequest request) {
-		OrdemServico os = service.abrir(usuario, request.equipamentoId(), request.entrada(), request.observacao());
+		OrdemServico os = service.abrir(usuario, request.equipamentoId(), request.osGarantiaDeId(), request.entrada(),
+				request.observacao());
 		return OsResponse.de(service.detalhar(usuario.empresaId(), os.getId()));
 	}
 
@@ -77,6 +82,12 @@ class OrdemServicoController {
 		return OsResponse.de(service.concluirReparo(usuario, id, request.versao(), request.observacao()));
 	}
 
+	@PostMapping("/{id}/entregar")
+	OsResponse entregar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable long id,
+			@Valid @RequestBody AcaoRequest request) {
+		return OsResponse.de(service.entregar(usuario, id, request.versao(), request.observacao()));
+	}
+
 	@PostMapping("/{id}/cancelar")
 	OsResponse cancelar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable long id,
 			@Valid @RequestBody CancelarRequest request) {
@@ -85,6 +96,7 @@ class OrdemServicoController {
 
 	record AbrirOsRequest(
 			@NotNull Long equipamentoId,
+			Long osGarantiaDeId,
 			@NotBlank @Size(max = 2000) String defeitoRelatado,
 			@NotBlank @Size(max = 2000) String estadoEntrada,
 			@Size(max = 500) String acessorios,
@@ -131,15 +143,17 @@ class OrdemServicoController {
 
 	record OsResponse(Long id, Long numero, StatusOS status, ResultadoOS resultado, String defeitoRelatado,
 			String estadoEntrada, String acessorios, String diagnostico, LocalDate previsaoEntrega,
-			Instant criadoEm, int versao, AparelhoDaOS aparelho, List<ItemHistorico> historico,
-			List<OrcamentoDaOS> orcamentos) {
+			Instant criadoEm, Instant entregueEm, Integer garantiaDias, LocalDate garantiaAte, int versao,
+			AparelhoDaOS aparelho, List<ItemHistorico> historico, List<OrcamentoDaOS> orcamentos,
+			RetornoEmGarantia retornoEmGarantia) {
 
 		static OsResponse de(OsDetalhada detalhe) {
 			OrdemServico os = detalhe.os();
 			return new OsResponse(os.getId(), os.getNumero(), os.getStatus(), os.getResultado(),
 					os.getDefeitoRelatado(), os.getEstadoEntrada(), os.getAcessorios(), os.getDiagnostico(),
-					os.getPrevisaoEntrega(), os.getCriadoEm(), os.getVersao(), detalhe.aparelho(),
-					detalhe.historico(), detalhe.orcamentos());
+					os.getPrevisaoEntrega(), os.getCriadoEm(), os.getEntregueEm(), os.getGarantiaDias(),
+					os.getGarantiaAte(), os.getVersao(), detalhe.aparelho(), detalhe.historico(), detalhe.orcamentos(),
+					detalhe.retornoEmGarantia());
 		}
 
 	}

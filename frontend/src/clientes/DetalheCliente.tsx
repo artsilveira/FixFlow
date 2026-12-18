@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { api, mensagemDe } from '../api'
+import { TabelaDeOrdens } from '../ordens/Ordens'
+import type { OsNaFila } from '../ordens/tipos'
 import { Botao, MensagemDeErro } from '../ui'
 import { FormularioCliente } from './FormularioCliente'
 import { FormularioEquipamento } from './FormularioEquipamento'
@@ -17,6 +19,8 @@ export function DetalheCliente() {
   const [detalhe, setDetalhe] = useState<Detalhe | null>(null)
   const [erro, setErro] = useState('')
   const [edicao, setEdicao] = useState<Edicao>(null)
+  const [ordens, setOrdens] = useState<OsNaFila[]>([])
+  const [erroNasOrdens, setErroNasOrdens] = useState('')
 
   const recarregar = useCallback(async () => {
     setDetalhe(await api<Detalhe>(caminho))
@@ -25,7 +29,8 @@ export function DetalheCliente() {
 
   useEffect(() => {
     api<Detalhe>(caminho).then(setDetalhe, (falha) => setErro(mensagemDe(falha)))
-  }, [caminho])
+    api<OsNaFila[]>(`/api/ordens?clienteId=${id}`).then(setOrdens, (falha) => setErroNasOrdens(mensagemDe(falha)))
+  }, [caminho, id])
 
   if (!detalhe) {
     return (
@@ -144,6 +149,16 @@ export function DetalheCliente() {
           </ul>
         )}
       </section>
+
+      <MensagemDeErro>{erroNasOrdens}</MensagemDeErro>
+      {ordens.length > 0 && (
+        <section aria-labelledby="titulo-ordens" className="mt-12">
+          <h2 id="titulo-ordens" className="estreita mb-4 text-2xl">
+            Ordens de serviço
+          </h2>
+          <TabelaDeOrdens ordens={ordens} />
+        </section>
+      )}
     </div>
   )
 }

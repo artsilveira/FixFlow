@@ -57,6 +57,7 @@ describe('clientes', () => {
     const fetch = servidorFalso({
       'POST /api/clientes': { status: 201, corpo: MARIA },
       'GET /api/clientes/7': { corpo: { cliente: MARIA, equipamentos: [] } },
+      'GET /api/ordens?clienteId=7': { corpo: [] },
     })
     abrir('/clientes/novo')
 
@@ -78,6 +79,10 @@ describe('clientes', () => {
     let equipamentos: unknown[] = []
     const fetch = servidorFalso({
       'GET /api/clientes/7': () => ({ corpo: { cliente: MARIA, equipamentos } }),
+      'GET /api/ordens?clienteId=7': {
+        corpo: [{ id: 10, numero: 2, status: 'ENTREGUE', resultado: 'REPARADO', marca: 'Samsung', modelo: 'Tab A',
+          clienteNome: 'Maria Souza', criadoEm: '2026-12-01T13:00:00Z', previsaoEntrega: null }],
+      },
       'POST /api/clientes/7/equipamentos': () => {
         equipamentos = [celular]
         return { status: 201, corpo: celular }
@@ -92,11 +97,16 @@ describe('clientes', () => {
     await userEvent.click(within(formulario).getByRole('button', { name: 'Adicionar equipamento' }))
 
     expect(await screen.findByText('Apple iPhone 12')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '0002' })).toHaveAttribute('href', '/ordens/10')
+    expect(screen.getByText('Entregue, reparado')).toBeInTheDocument()
     expect(corpoEnviado(fetch, 'POST')).toEqual({ tipo: 'CELULAR', marca: 'Apple', modelo: 'iPhone 12', numeroSerie: null })
   })
 
   it('mostra quando o cliente não existe para a empresa', async () => {
-    servidorFalso({ 'GET /api/clientes/99': { status: 404, corpo: { detail: 'Cliente não encontrado' } } })
+    servidorFalso({
+      'GET /api/clientes/99': { status: 404, corpo: { detail: 'Cliente não encontrado' } },
+      'GET /api/ordens?clienteId=99': { corpo: [] },
+    })
 
     abrir('/clientes/99')
 
