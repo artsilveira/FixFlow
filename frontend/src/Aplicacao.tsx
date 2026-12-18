@@ -7,6 +7,9 @@ import { Clientes } from './clientes/Clientes'
 import { DetalheCliente } from './clientes/DetalheCliente'
 import { NovoCliente } from './clientes/NovoCliente'
 import { Equipe } from './equipe/Equipe'
+import { DetalheOS } from './ordens/DetalheOS'
+import { NovaOS } from './ordens/NovaOS'
+import { Ordens } from './ordens/Ordens'
 import { LayoutDoSistema } from './LayoutDoSistema'
 import { ProvedorSessao, useSessao } from './sessao'
 
@@ -32,7 +35,10 @@ export function Rotas() {
           </Protegida>
         }
       >
-        <Route index element={<Navigate to="/clientes" replace />} />
+        <Route index element={<Navigate to="/ordens" replace />} />
+        <Route path="ordens" element={<Ordens />} />
+        <Route path="ordens/nova" element={<NovaOS />} />
+        <Route path="ordens/:id" element={<DetalheOS />} />
         <Route path="clientes" element={<Clientes />} />
         <Route path="clientes/novo" element={<NovoCliente />} />
         <Route path="clientes/:id" element={<DetalheCliente />} />

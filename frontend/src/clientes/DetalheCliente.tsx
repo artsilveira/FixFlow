@@ -127,9 +127,17 @@ export function DetalheCliente() {
                       {equipamento.numeroSerie && `, série ${equipamento.numeroSerie}`}
                     </p>
                   </div>
-                  <Botao variante="texto" onClick={() => setEdicao({ de: 'equipamento', id: equipamento.id })}>
-                    Editar
-                  </Botao>
+                  <div className="flex items-center gap-2">
+                    <Botao variante="texto" onClick={() => setEdicao({ de: 'equipamento', id: equipamento.id })}>
+                      Editar
+                    </Botao>
+                    <Link
+                      to={`/ordens/nova?cliente=${cliente.id}&equipamento=${equipamento.id}`}
+                      className="rounded bg-etiqueta px-4 py-2 text-sm font-semibold text-grafite hover:bg-[#e3b422]"
+                    >
+                      Abrir OS
+                    </Link>
+                  </div>
                 </li>
               ),
             )}

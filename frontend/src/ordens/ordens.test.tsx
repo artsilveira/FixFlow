@@ -1,0 +1,150 @@
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { describe, expect, it } from 'vitest'
+import { ProvedorSessao } from '../sessao'
+import { servidorFalso } from '../testes/servidorFalso'
+import { DetalheOS } from './DetalheOS'
+import { NovaOS } from './NovaOS'
+import { Ordens } from './Ordens'
+
+const DONO = { id: 1, nome: 'Ana', email: 'ana@central.com', papel: 'DONO', deveTrocarSenha: false }
+const FUNCIONARIO = { ...DONO, id: 2, papel: 'FUNCIONARIO' }
+
+const OS = {
+  id: 10,
+  numero: 7,
+  status: 'RECEBIDA',
+  resultado: null,
+  defeitoRelatado: 'Não liga',
+  estadoEntrada: 'Tela trincada',
+  acessorios: null,
+  diagnostico: null,
+  previsaoEntrega: '2026-12-20',
+  criadoEm: '2026-12-18T13:00:00Z',
+  versao: 0,
+  aparelho: {
+    equipamentoId: 3,
+    tipo: 'CELULAR',
+    marca: 'Apple',
+    modelo: 'iPhone 12',
+    numeroSerie: null,
+    clienteId: 5,
+    clienteNome: 'Maria Souza',
+    clienteTelefone: '11988887777',
+  },
+  historico: [
+    { statusAnterior: null, statusNovo: 'RECEBIDA', observacao: null, usuarioNome: 'Ana', criadoEm: '2026-12-18T13:00:00Z' },
+  ],
+}
+
+function abrir(caminho: string) {
+  document.cookie = 'XSRF-TOKEN=t'
+  render(
+    <MemoryRouter initialEntries={[caminho]}>
+      <ProvedorSessao>
+        <Routes>
+          <Route path="/ordens" element={<Ordens />} />
+          <Route path="/ordens/nova" element={<NovaOS />} />
+          <Route path="/ordens/:id" element={<DetalheOS />} />
+        </Routes>
+      </ProvedorSessao>
+    </MemoryRouter>,
+  )
+}
+
+const corpoEnviado = (fetch: ReturnType<typeof servidorFalso>, metodo: string) =>
+  JSON.parse(String(fetch.mock.calls.find(([, init]) => init?.method === metodo)![1]!.body))
+
+describe('ordens de serviço', () => {
+  it('lista as OS abertas com o número da etiqueta', async () => {
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/ordens': {
+        corpo: [{ id: 10, numero: 7, status: 'EM_DIAGNOSTICO', resultado: null, marca: 'Apple', modelo: 'iPhone 12',
+          clienteNome: 'Maria Souza', criadoEm: '2026-12-18T13:00:00Z', previsaoEntrega: '2026-12-20' }],
+      },
+    })
+    abrir('/ordens')
+
+    expect(await screen.findByRole('link', { name: '0007' })).toHaveAttribute('href', '/ordens/10')
+    expect(screen.getByText('Em diagnóstico')).toBeInTheDocument()
+    expect(screen.getByText('20/12/2026')).toBeInTheDocument()
+  })
+
+  it('abre a OS do aparelho escolhido e vai para ela', async () => {
+    const fetch = servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/clientes/5': {
+        corpo: {
+          cliente: { id: 5, nome: 'Maria Souza', telefone: '11988887777', email: null, observacoes: null },
+          equipamentos: [{ id: 3, tipo: 'CELULAR', marca: 'Apple', modelo: 'iPhone 12', numeroSerie: null }],
+        },
+      },
+      'POST /api/ordens': { status: 201, corpo: OS },
+      'GET /api/ordens/10': { corpo: OS },
+    })
+    abrir('/ordens/nova?cliente=5&equipamento=3')
+
+    await userEvent.type(await screen.findByLabelText('Defeito relatado pelo cliente'), 'Não liga')
+    await userEvent.type(screen.getByLabelText('Estado do aparelho na entrada'), 'Tela trincada')
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir OS' }))
+
+    expect(await screen.findByRole('heading', { name: 'OS 0007' })).toBeInTheDocument()
+    expect(corpoEnviado(fetch, 'POST')).toMatchObject({
+      equipamentoId: 3,
+      defeitoRelatado: 'Não liga',
+      estadoEntrada: 'Tela trincada',
+      previsaoEntrega: null,
+    })
+  })
+
+  it('envia a versão mostrada na tela e mostra a OS que voltou', async () => {
+    const fetch = servidorFalso({
+      'GET /api/auth/eu': { corpo: FUNCIONARIO },
+      'GET /api/ordens/10': { corpo: OS },
+      'POST /api/ordens/10/iniciar-diagnostico': { corpo: { ...OS, status: 'EM_DIAGNOSTICO', versao: 1 } },
+    })
+    abrir('/ordens/10')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Iniciar diagnóstico' }))
+
+    expect(await screen.findByRole('button', { name: 'Concluir sem conserto' })).toBeDisabled()
+    expect(corpoEnviado(fetch, 'POST')).toEqual({ versao: 0 })
+    expect(screen.queryByRole('button', { name: 'Cancelar OS' })).not.toBeInTheDocument()
+  })
+
+  it('com a OS alterada por outra pessoa, oferece recarregar', async () => {
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/ordens/10': { corpo: OS },
+      'POST /api/ordens/10/iniciar-diagnostico': {
+        status: 409,
+        corpo: { detail: 'A OS foi alterada por outra pessoa enquanto você a via. Recarregue para ver a versão atual.' },
+      },
+    })
+    abrir('/ordens/10')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Iniciar diagnóstico' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('alterada por outra pessoa')
+    expect(screen.getByRole('button', { name: 'Recarregar a OS' })).toBeInTheDocument()
+  })
+
+  it('o dono cancela informando o motivo', async () => {
+    const fetch = servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/ordens/10': { corpo: OS },
+      'POST /api/ordens/10/cancelar': { corpo: { ...OS, status: 'CANCELADA', versao: 1 } },
+    })
+    abrir('/ordens/10')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancelar OS' }))
+    const formulario = screen.getByRole('form', { name: 'Cancelar OS' })
+    await userEvent.type(within(formulario).getByLabelText('Motivo do cancelamento'), 'Cliente desistiu')
+    await userEvent.click(within(formulario).getByRole('button', { name: 'Cancelar OS' }))
+
+    expect(await screen.findByText('Sem diagnóstico registrado.')).toBeInTheDocument()
+    expect(corpoEnviado(fetch, 'POST')).toEqual({ motivo: 'Cliente desistiu', versao: 0 })
+  })
+})

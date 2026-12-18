@@ -57,8 +57,7 @@ class OrdemServicoService {
 	@Transactional(readOnly = true)
 	OsDetalhada detalhar(long empresaId, long id) {
 		OrdemServico os = ordens.findByIdAndEmpresaId(id, empresaId).orElseThrow(OrdemServicoService::naoEncontrada);
-		AparelhoDaOS aparelho = ordens.buscarAparelho(os.getEquipamentoId(), empresaId).orElseThrow();
-		return new OsDetalhada(os, aparelho, ordens.listarHistorico(os.getId()));
+		return detalhar(os, empresaId);
 	}
 
 	@Transactional
@@ -99,7 +98,11 @@ class OrdemServicoService {
 	/** Grava agora para a resposta já trazer a versão nova. */
 	private OsDetalhada concluir(UsuarioAutenticado usuario, OrdemServico os) {
 		ordens.flush();
-		AparelhoDaOS aparelho = ordens.buscarAparelho(os.getEquipamentoId(), usuario.empresaId()).orElseThrow();
+		return detalhar(os, usuario.empresaId());
+	}
+
+	private OsDetalhada detalhar(OrdemServico os, long empresaId) {
+		AparelhoDaOS aparelho = ordens.buscarAparelho(os.getEquipamentoId(), empresaId).orElseThrow();
 		return new OsDetalhada(os, aparelho, ordens.listarHistorico(os.getId()));
 	}
 
