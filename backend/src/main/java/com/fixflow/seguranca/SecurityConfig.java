@@ -52,6 +52,7 @@ class SecurityConfig {
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/cadastro", "/api/auth/login").permitAll()
 						.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+						.requestMatchers("/api/usuarios/**").hasRole("DONO")
 						.anyRequest().authenticated())
 				.exceptionHandling(erros -> erros.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
 				.logout(logout -> logout
