@@ -67,7 +67,16 @@ export type OrdemServico = {
   diagnostico: string | null
   previsaoEntrega: string | null
   criadoEm: string
+  entregueEm: string | null
+  garantiaDias: number | null
+  garantiaAte: string | null
   versao: number
+  retornoEmGarantia: {
+    osOriginalId: number
+    numeroOriginal: number
+    garantiaAte: string
+    dentroDoPrazo: boolean
+  } | null
   aparelho: {
     equipamentoId: number
     tipo: TipoEquipamento
@@ -125,6 +134,11 @@ export function numeroDaOS(numero: number): string {
 export function formatarData(data: string): string {
   const [ano, mes, dia] = data.split('-')
   return `${dia}/${mes}/${ano}`
+}
+
+/** A data de hoje no computador do usuário, no formato da API. */
+export function hoje(): string {
+  return new Date().toLocaleDateString('sv')
 }
 
 export function formatarDataHora(instante: string): string {

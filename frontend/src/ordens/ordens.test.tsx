@@ -43,6 +43,10 @@ const OS = {
     },
   ],
   orcamentos: [] as unknown[],
+  entregueEm: null as string | null,
+  garantiaDias: null as number | null,
+  garantiaAte: null as string | null,
+  retornoEmGarantia: null as unknown,
 }
 
 const EM_DIAGNOSTICO = { ...OS, status: 'EM_DIAGNOSTICO', diagnostico: 'Tela quebrada', versao: 2 }
@@ -258,5 +262,60 @@ describe('ordens de serviço', () => {
 
     expect(await screen.findByLabelText('Motivo da nova versão')).toBeRequired()
     expect(screen.getByRole('button', { name: 'Editar rascunho' })).toBeInTheDocument()
+  })
+
+  it('entrega o aparelho reparado e oferece abrir uma OS de garantia', async () => {
+    const pronta = { ...EM_DIAGNOSTICO, status: 'AGUARDANDO_RETIRADA', resultado: 'REPARADO', versao: 6 }
+    const fetch = servidorFalso({
+      'GET /api/auth/eu': { corpo: FUNCIONARIO },
+      'GET /api/ordens/10': { corpo: pronta },
+      'POST /api/ordens/10/entregar': {
+        corpo: {
+          ...pronta,
+          status: 'ENTREGUE',
+          versao: 7,
+          entregueEm: '2026-12-18T16:00:00Z',
+          garantiaDias: 90,
+          garantiaAte: '2027-03-18',
+        },
+      },
+    })
+    abrir('/ordens/10')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Entregar ao cliente' }))
+    expect(screen.getByText(/A garantia começa a contar hoje/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar entrega' }))
+
+    expect(await screen.findByText('Garantia até 18/03/2027 (90 dias)')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Abrir OS de garantia' })).toHaveAttribute(
+      'href',
+      '/ordens/nova?cliente=5&equipamento=3&garantiaDe=10',
+    )
+    expect(corpoEnviado(fetch, 'POST')).toEqual({ observacao: '', versao: 6 })
+  })
+
+  it('avisa quando o retorno chega depois do fim da garantia', async () => {
+    const fetch = servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/clientes/5': {
+        corpo: {
+          cliente: { id: 5, nome: 'Maria Souza', telefone: '11988887777', email: null, observacoes: null },
+          equipamentos: [{ id: 3, tipo: 'CELULAR', marca: 'Apple', modelo: 'iPhone 12', numeroSerie: null }],
+        },
+      },
+      'GET /api/ordens/10': { corpo: { ...OS, status: 'ENTREGUE', garantiaAte: '2020-01-31' } },
+      'POST /api/ordens': { status: 201, corpo: { ...OS, id: 11, numero: 8 } },
+      'GET /api/ordens/11': { corpo: { ...OS, id: 11, numero: 8 } },
+    })
+    abrir('/ordens/nova?cliente=5&equipamento=3&garantiaDe=10')
+
+    expect(await screen.findByRole('heading', { name: 'Abrir OS de garantia' })).toBeInTheDocument()
+    expect(screen.getByText(/terminou em 31\/01\/2020/)).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Defeito relatado pelo cliente'), 'Tela voltou a falhar')
+    await userEvent.type(screen.getByLabelText('Estado do aparelho na entrada'), 'Sem danos novos')
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir OS' }))
+
+    expect(await screen.findByRole('heading', { name: 'OS 0008' })).toBeInTheDocument()
+    expect(corpoEnviado(fetch, 'POST')).toMatchObject({ equipamentoId: 3, osGarantiaDeId: 10 })
   })
 })

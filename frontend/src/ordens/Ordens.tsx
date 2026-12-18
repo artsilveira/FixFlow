@@ -33,44 +33,48 @@ export function Ordens() {
           Nenhuma OS em andamento. Para abrir uma, escolha o cliente e depois o aparelho.
         </p>
       )}
-      {ordens && ordens.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full border-collapse border border-linha bg-white">
-            <thead>
-              <tr className="border-b-[1.5px] border-grafite text-left text-sm text-mudo">
-                <th className="px-4 py-3 font-semibold">OS</th>
-                <th className="px-4 py-3 font-semibold">Aparelho e cliente</th>
-                <th className="px-4 py-3 font-semibold">Situação</th>
-                <th className="px-4 py-3 font-semibold">Previsão</th>
-              </tr>
-            </thead>
-            <tbody>
-              {ordens.map((os) => (
-                <tr key={os.id} className="border-b border-linha">
-                  <td className="px-4 py-3.5">
-                    <Link
-                      to={`/ordens/${os.id}`}
-                      className="estreita inline-block bg-etiqueta px-2 py-0.5 text-xl tabular-nums hover:bg-[#e3b422]"
-                    >
-                      {numeroDaOS(os.numero)}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3.5">
-                    <span className="block font-semibold">
-                      {os.marca} {os.modelo}
-                    </span>
-                    <span className="text-sm text-mudo">{os.clienteNome}</span>
-                  </td>
-                  <td className="px-4 py-3.5 text-sm">{descreverStatus(os.status, os.resultado)}</td>
-                  <td className="px-4 py-3.5 text-sm whitespace-nowrap tabular-nums">
-                    {os.previsaoEntrega ? formatarData(os.previsaoEntrega) : ''}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {ordens && ordens.length > 0 && <TabelaDeOrdens ordens={ordens} />}
+    </div>
+  )
+}
+
+export function TabelaDeOrdens({ ordens }: { ordens: OsNaFila[] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full border-collapse border border-linha bg-white">
+        <thead>
+          <tr className="border-b-[1.5px] border-grafite text-left text-sm text-mudo">
+            <th className="px-4 py-3 font-semibold">OS</th>
+            <th className="px-4 py-3 font-semibold">Aparelho e cliente</th>
+            <th className="px-4 py-3 font-semibold">Situação</th>
+            <th className="px-4 py-3 font-semibold">Previsão</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ordens.map((os) => (
+            <tr key={os.id} className="border-b border-linha">
+              <td className="px-4 py-3.5">
+                <Link
+                  to={`/ordens/${os.id}`}
+                  className="estreita inline-block bg-etiqueta px-2 py-0.5 text-xl tabular-nums hover:bg-[#e3b422]"
+                >
+                  {numeroDaOS(os.numero)}
+                </Link>
+              </td>
+              <td className="px-4 py-3.5">
+                <span className="block font-semibold">
+                  {os.marca} {os.modelo}
+                </span>
+                <span className="text-sm text-mudo">{os.clienteNome}</span>
+              </td>
+              <td className="px-4 py-3.5 text-sm">{descreverStatus(os.status, os.resultado)}</td>
+              <td className="px-4 py-3.5 text-sm whitespace-nowrap tabular-nums">
+                {os.previsaoEntrega ? formatarData(os.previsaoEntrega) : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   )
 }
