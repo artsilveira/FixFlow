@@ -12,11 +12,7 @@ const ETAPAS_ABERTAS: StatusOS[] = [...ETAPAS_ATE_FICAR_PRONTO, 'AGUARDANDO_RETI
 
 /** Previsão vencida de um aparelho que ainda não ficou pronto. */
 function atrasada(os: OsNaFila): boolean {
-  return (
-    os.previsaoEntrega !== null &&
-    os.previsaoEntrega < hoje() &&
-    ETAPAS_ATE_FICAR_PRONTO.includes(os.status)
-  )
+  return os.previsaoEntrega !== null && os.previsaoEntrega < hoje() && ETAPAS_ATE_FICAR_PRONTO.includes(os.status)
 }
 
 export function Ordens() {
