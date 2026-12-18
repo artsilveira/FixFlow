@@ -21,3 +21,18 @@ spring:
         jdbc:
           # Instantes trafegam em UTC, independentemente do fuso da máquina.
           time_zone: UTC
+
+  mvc:
+    # Erros da API no formato padrão RFC 9457 (application/problem+json).
+    problemdetails:
+      enabled: true
+
+server:
+  servlet:
+    session:
+      cookie:
+        # Inacessível ao JavaScript, enviado só por HTTPS (localhost é tratado
+        # como seguro pelos navegadores) e não enviado em requisições de outros sites.
+        http-only: true
+        secure: true
+        same-site: lax
