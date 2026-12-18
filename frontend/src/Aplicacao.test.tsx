@@ -29,11 +29,11 @@ describe('rotas', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
   })
 
-  it('depois de entrar, cai na lista de clientes', async () => {
+  it('depois de entrar, cai na fila de ordens de serviço', async () => {
     servidorFalso({
       'GET /api/auth/eu': SEM_SESSAO,
       'POST /api/auth/login': { corpo: DONO },
-      'GET /api/clientes?busca=': { corpo: [] },
+      'GET /api/ordens': { corpo: [] },
     })
     abrir('/entrar')
 
@@ -41,7 +41,7 @@ describe('rotas', () => {
     await userEvent.type(screen.getByLabelText('Senha'), 'senha-secreta')
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Clientes' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Ordens de serviço' })).toBeInTheDocument()
   })
 
   it('mostra o erro de login devolvido pelo backend', async () => {
@@ -81,7 +81,7 @@ describe('rotas', () => {
   })
 
   it('o funcionário não vê a equipe no menu', async () => {
-    servidorFalso({ 'GET /api/auth/eu': { corpo: FUNCIONARIO }, 'GET /api/clientes?busca=': { corpo: [] } })
+    servidorFalso({ 'GET /api/auth/eu': { corpo: FUNCIONARIO }, 'GET /api/ordens': { corpo: [] } })
 
     abrir('/')
 

@@ -1,5 +1,5 @@
 import type { FormEvent } from 'react'
-import { Botao, CLASSE_DO_CONTROLE, Campo, MensagemDeErro } from '../ui'
+import { AreaDeTexto, Botao, Campo, MensagemDeErro } from '../ui'
 import { useEnvio } from '../useEnvio'
 import { formatarTelefone, somenteDigitos, type Cliente } from './tipos'
 
@@ -47,19 +47,12 @@ export function FormularioCliente({ inicial, rotuloDoBotao, aoSalvar, aoCancelar
         required
       />
       <Campo rotulo="E-mail (opcional)" id="email" type="email" maxLength={254} defaultValue={inicial?.email ?? ''} />
-      <div className="mb-6">
-        <label htmlFor="observacoes" className="mb-1.5 block text-[15px] font-semibold">
-          Observações (opcional)
-        </label>
-        <textarea
-          id="observacoes"
-          name="observacoes"
-          rows={3}
-          maxLength={2000}
-          defaultValue={inicial?.observacoes ?? ''}
-          className={CLASSE_DO_CONTROLE}
-        />
-      </div>
+      <AreaDeTexto
+        rotulo="Observações (opcional)"
+        id="observacoes"
+        maxLength={2000}
+        defaultValue={inicial?.observacoes ?? ''}
+      />
       <div className="flex gap-3">
         <Botao type="submit" disabled={enviando}>
           {rotuloDoBotao}

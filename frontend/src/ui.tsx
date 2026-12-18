@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
+import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from 'react'
 
 /** Aparência comum de input, select e textarea. */
 export const CLASSE_DO_CONTROLE = 'w-full rounded border-[1.5px] border-linha bg-white px-3.5 py-3 focus:border-grafite'
@@ -32,6 +32,31 @@ export function Campo({ rotulo, id, dica, ...props }: PropsCampo) {
       <input
         id={id}
         name={id}
+        aria-describedby={dica ? `${id}-dica` : undefined}
+        className={CLASSE_DO_CONTROLE}
+        {...props}
+      />
+      {dica && (
+        <p id={`${id}-dica`} className="mt-1 text-sm text-mudo">
+          {dica}
+        </p>
+      )}
+    </div>
+  )
+}
+
+type PropsAreaDeTexto = TextareaHTMLAttributes<HTMLTextAreaElement> & { rotulo: string; id: string; dica?: string }
+
+export function AreaDeTexto({ rotulo, id, dica, rows = 3, ...props }: PropsAreaDeTexto) {
+  return (
+    <div className="mb-5">
+      <label htmlFor={id} className="mb-1.5 block text-[15px] font-semibold">
+        {rotulo}
+      </label>
+      <textarea
+        id={id}
+        name={id}
+        rows={rows}
         aria-describedby={dica ? `${id}-dica` : undefined}
         className={CLASSE_DO_CONTROLE}
         {...props}
