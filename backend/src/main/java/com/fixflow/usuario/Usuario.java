@@ -10,7 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
-/** Senha e versão da sessão mudam só por {@link UsuarioRepository#trocarSenha}. */
+/** Depois de criado, só muda pelos UPDATEs de {@link UsuarioRepository}. */
 @Entity
 public class Usuario {
 
@@ -41,14 +41,23 @@ public class Usuario {
 	}
 
 	public static Usuario novoDono(Long empresaId, String nome, String email, String senhaHash) {
+		return novo(empresaId, nome, email, Papel.DONO, senhaHash, false);
+	}
+
+	static Usuario comSenhaProvisoria(Long empresaId, String nome, String email, Papel papel, String senhaHash) {
+		return novo(empresaId, nome, email, papel, senhaHash, true);
+	}
+
+	private static Usuario novo(Long empresaId, String nome, String email, Papel papel, String senhaHash,
+			boolean deveTrocarSenha) {
 		Usuario usuario = new Usuario();
 		usuario.empresaId = empresaId;
 		usuario.nome = nome;
 		usuario.email = normalizarEmail(email);
 		usuario.senhaHash = senhaHash;
-		usuario.papel = Papel.DONO;
+		usuario.papel = papel;
 		usuario.ativo = true;
-		usuario.deveTrocarSenha = false;
+		usuario.deveTrocarSenha = deveTrocarSenha;
 		return usuario;
 	}
 

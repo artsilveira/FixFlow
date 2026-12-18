@@ -1,5 +1,11 @@
 package com.fixflow.seguranca;
 
+import static com.fixflow.ApiDeTeste.SENHA;
+import static com.fixflow.ApiDeTeste.cadastroJson;
+import static com.fixflow.ApiDeTeste.comoNavegador;
+import static com.fixflow.ApiDeTeste.emailNovo;
+import static com.fixflow.ApiDeTeste.ipNovo;
+import static com.fixflow.ApiDeTeste.loginJson;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -8,8 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.Arrays;
 import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -21,24 +25,20 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.fixflow.ApiDeTeste;
 import com.fixflow.TesteIntegracao;
 
 import jakarta.servlet.http.Cookie;
 
-/** Cada teste usa e-mail e IP próprios, sem transação desfeita, para exercitar o fluxo HTTP real. */
 @TesteIntegracao
 class AutenticacaoTest {
 
-	private static final String SENHA = "senha-forte-123";
-
-	private static final String TOKEN_CSRF = "token-csrf-de-teste";
-
-	private static final AtomicInteger proximoIp = new AtomicInteger();
-
 	@Autowired
 	MockMvc mvc;
+
+	@Autowired
+	ApiDeTeste api;
 
 	@Autowired
 	JdbcTemplate jdbc;
@@ -47,7 +47,7 @@ class AutenticacaoTest {
 	void cadastroCriaEmpresaEDonoComEmailNormalizadoESenhaComHash() throws Exception {
 		String email = emailNovo();
 
-		cadastrar(email.toUpperCase(), null).andExpect(status().isCreated());
+		api.cadastrar(email.toUpperCase(), null).andExpect(status().isCreated());
 
 		Map<String, Object> dono = jdbc.queryForMap("""
 				select u.email, u.senha_hash, u.papel, e.fuso_horario
@@ -61,9 +61,9 @@ class AutenticacaoTest {
 	@Test
 	void cadastroRecusaEmailJaUsadoMesmoComMaiusculasDiferentes() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null).andExpect(status().isCreated());
+		api.cadastrar(email, null).andExpect(status().isCreated());
 
-		cadastrar(email.toUpperCase(), null)
+		api.cadastrar(email.toUpperCase(), null)
 				.andExpect(status().isConflict())
 				.andExpect(jsonPath("$.detail").value("E-mail já cadastrado"));
 	}
@@ -71,7 +71,7 @@ class AutenticacaoTest {
 	@Test
 	void cadastroAceitaOutroFusoRegional() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, "America/Manaus").andExpect(status().isCreated());
+		api.cadastrar(email, "America/Manaus").andExpect(status().isCreated());
 
 		String fuso = jdbc.queryForObject("""
 				select e.fuso_horario from empresa e join usuario u on u.empresa_id = e.id
@@ -82,7 +82,7 @@ class AutenticacaoTest {
 	@ParameterizedTest
 	@ValueSource(strings = { "-03:00", "UTC", "Etc/GMT+3", "Brazil/East", "America/Inexistente" })
 	void cadastroRecusaFusoQueNaoEhZonaRegional(String fuso) throws Exception {
-		cadastrar(emailNovo(), fuso).andExpect(status().isBadRequest());
+		api.cadastrar(emailNovo(), fuso).andExpect(status().isBadRequest());
 	}
 
 	@Test
@@ -110,9 +110,9 @@ class AutenticacaoTest {
 	@Test
 	void loginAbreSessaoQueIdentificaOUsuario() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 
-		MockHttpSession sessao = login(email, SENHA);
+		MockHttpSession sessao = api.login(email, SENHA);
 
 		mvc.perform(get("/api/auth/eu").session(sessao))
 				.andExpect(status().isOk())
@@ -124,11 +124,11 @@ class AutenticacaoTest {
 	@Test
 	void senhaErradaEEmailInexistenteRecebemAMesmaResposta() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 
-		String senhaErrada = tentarLogin(email, "outra-senha-123")
+		String senhaErrada = api.tentarLogin(email, "outra-senha-123")
 				.andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
-		String emailInexistente = tentarLogin(emailNovo(), SENHA)
+		String emailInexistente = api.tentarLogin(emailNovo(), SENHA)
 				.andExpect(status().isUnauthorized()).andReturn().getResponse().getContentAsString();
 
 		assertThat(senhaErrada).isEqualTo(emailInexistente);
@@ -137,10 +137,10 @@ class AutenticacaoTest {
 	@Test
 	void usuarioInativoNaoConsegueEntrar() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 		jdbc.update("update usuario set ativo = false where email = ?", email);
 
-		tentarLogin(email, SENHA).andExpect(status().isUnauthorized());
+		api.tentarLogin(email, SENHA).andExpect(status().isUnauthorized());
 	}
 
 	@Test
@@ -159,30 +159,30 @@ class AutenticacaoTest {
 	@Test
 	void loginBloqueiaOEmailDepoisDeFalhasSeguidas() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 		for (int i = 0; i < AutenticacaoService.FALHAS_DE_LOGIN_PERMITIDAS; i++) {
-			tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
+			api.tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
 		}
 
 		// Bloqueado mesmo com a senha certa, enquanto a janela não vence.
-		tentarLogin(email, SENHA).andExpect(status().isTooManyRequests());
+		api.tentarLogin(email, SENHA).andExpect(status().isTooManyRequests());
 
 		String outroEmail = emailNovo();
-		cadastrar(outroEmail, null);
-		tentarLogin(outroEmail, SENHA).andExpect(status().isOk());
+		api.cadastrar(outroEmail, null);
+		api.tentarLogin(outroEmail, SENHA).andExpect(status().isOk());
 	}
 
 	@Test
 	void loginCertoZeraAsFalhas() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 		for (int i = 0; i < AutenticacaoService.FALHAS_DE_LOGIN_PERMITIDAS - 1; i++) {
-			tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
+			api.tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
 		}
-		tentarLogin(email, SENHA).andExpect(status().isOk());
+		api.tentarLogin(email, SENHA).andExpect(status().isOk());
 
-		tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
-		tentarLogin(email, SENHA).andExpect(status().isOk());
+		api.tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
+		api.tentarLogin(email, SENHA).andExpect(status().isOk());
 	}
 
 	@Test
@@ -199,7 +199,7 @@ class AutenticacaoTest {
 	@Test
 	void loginTrocaOIdDaSessaoExistente() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 		MockHttpSession sessaoAnterior = new MockHttpSession();
 		String idAnterior = sessaoAnterior.getId();
 
@@ -218,7 +218,7 @@ class AutenticacaoTest {
 	@Test
 	void loginComTokenCsrfDoCookieFuncionaERenovaOToken() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 		Cookie tokenInicial = mvc.perform(get("/api/auth/csrf"))
 				.andExpect(status().isOk()).andReturn().getResponse().getCookie("XSRF-TOKEN");
 		assertThat(tokenInicial).isNotNull();
@@ -241,8 +241,8 @@ class AutenticacaoTest {
 	@Test
 	void usuarioDesativadoPerdeASessaoNaProximaRequisicao() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
-		MockHttpSession sessao = login(email, SENHA);
+		api.cadastrar(email, null);
+		MockHttpSession sessao = api.login(email, SENHA);
 
 		jdbc.update("update usuario set ativo = false where email = ?", email);
 
@@ -253,8 +253,8 @@ class AutenticacaoTest {
 	@Test
 	void versaoDeSessaoIncrementadaInvalidaASessao() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
-		MockHttpSession sessao = login(email, SENHA);
+		api.cadastrar(email, null);
+		MockHttpSession sessao = api.login(email, SENHA);
 
 		jdbc.update("update usuario set versao_sessao = versao_sessao + 1 where email = ?", email);
 
@@ -264,8 +264,8 @@ class AutenticacaoTest {
 	@Test
 	void mudancaDePapelValeNaRequisicaoSeguinte() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
-		MockHttpSession sessao = login(email, SENHA);
+		api.cadastrar(email, null);
+		MockHttpSession sessao = api.login(email, SENHA);
 
 		jdbc.update("update usuario set papel = 'FUNCIONARIO' where email = ?", email);
 
@@ -277,8 +277,8 @@ class AutenticacaoTest {
 	@Test
 	void logoutEncerraASessao() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
-		MockHttpSession sessao = login(email, SENHA);
+		api.cadastrar(email, null);
+		MockHttpSession sessao = api.login(email, SENHA);
 
 		mvc.perform(post("/api/auth/logout").session(sessao).with(comoNavegador())).andExpect(status().isNoContent());
 
@@ -288,74 +288,44 @@ class AutenticacaoTest {
 	@Test
 	void trocaDeSenhaMantemASessaoAtualEDerrubaAsOutras() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
-		MockHttpSession atual = login(email, SENHA);
-		MockHttpSession outroDispositivo = login(email, SENHA);
+		api.cadastrar(email, null);
+		MockHttpSession atual = api.login(email, SENHA);
+		MockHttpSession outroDispositivo = api.login(email, SENHA);
 
-		trocarSenha(atual, SENHA, "nova-senha-456").andExpect(status().isNoContent());
+		api.trocarSenha(atual, SENHA, "nova-senha-456").andExpect(status().isNoContent());
 
 		mvc.perform(get("/api/auth/eu").session(atual)).andExpect(status().isOk());
 		mvc.perform(get("/api/auth/eu").session(outroDispositivo)).andExpect(status().isUnauthorized());
-		tentarLogin(email, SENHA).andExpect(status().isUnauthorized());
-		tentarLogin(email, "nova-senha-456").andExpect(status().isOk());
+		api.tentarLogin(email, SENHA).andExpect(status().isUnauthorized());
+		api.tentarLogin(email, "nova-senha-456").andExpect(status().isOk());
 	}
 
 	@Test
 	void trocaDeSenhaExigeASenhaAtualCorreta() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
-		MockHttpSession sessao = login(email, SENHA);
+		api.cadastrar(email, null);
+		MockHttpSession sessao = api.login(email, SENHA);
 
-		trocarSenha(sessao, "senha-errada-1", "nova-senha-456").andExpect(status().isBadRequest());
-		trocarSenha(sessao, SENHA, SENHA).andExpect(status().isBadRequest());
+		api.trocarSenha(sessao, "senha-errada-1", "nova-senha-456").andExpect(status().isBadRequest());
+		api.trocarSenha(sessao, SENHA, SENHA).andExpect(status().isBadRequest());
 	}
 
 	@Test
 	void comTrocaDeSenhaPendenteSoATrocaEhPermitida() throws Exception {
 		String email = emailNovo();
-		cadastrar(email, null);
+		api.cadastrar(email, null);
 		jdbc.update("update usuario set deve_trocar_senha = true where email = ?", email);
-		MockHttpSession sessao = login(email, SENHA);
+		MockHttpSession sessao = api.login(email, SENHA);
 
 		mvc.perform(get("/api/auth/eu").session(sessao))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.deveTrocarSenha").value(true));
 		mvc.perform(get("/api/qualquer-recurso").session(sessao)).andExpect(status().isForbidden());
 
-		trocarSenha(sessao, SENHA, "nova-senha-456").andExpect(status().isNoContent());
+		api.trocarSenha(sessao, SENHA, "nova-senha-456").andExpect(status().isNoContent());
 
 		// Liberado: agora a requisição chega ao Spring MVC, que não conhece a rota.
 		mvc.perform(get("/api/qualquer-recurso").session(sessao)).andExpect(status().isNotFound());
-	}
-
-	/**
-	 * CSRF por cookie e cabeçalho, como a SPA faz. O csrf() do spring-security-test
-	 * substituiria o repositório de tokens e deixaria o cookie real sem teste.
-	 */
-	private static RequestPostProcessor comoNavegador() {
-		return request -> {
-			request.setRemoteAddr(ipNovo());
-			Cookie[] atuais = request.getCookies() == null ? new Cookie[0] : request.getCookies();
-			Cookie[] cookies = Arrays.copyOf(atuais, atuais.length + 1);
-			cookies[atuais.length] = new Cookie("XSRF-TOKEN", TOKEN_CSRF);
-			request.setCookies(cookies);
-			request.addHeader("X-XSRF-TOKEN", TOKEN_CSRF);
-			return request;
-		};
-	}
-
-	private static String ipNovo() {
-		int n = proximoIp.incrementAndGet();
-		return "10.0." + (n / 250) + "." + (n % 250 + 1);
-	}
-
-	private static String emailNovo() {
-		return "usuario-" + UUID.randomUUID() + "@teste.com";
-	}
-
-	private ResultActions cadastrar(String email, String fuso) throws Exception {
-		return mvc.perform(post("/api/cadastro").with(comoNavegador())
-				.contentType(MediaType.APPLICATION_JSON).content(cadastroJson(email, fuso)));
 	}
 
 	private ResultActions cadastroInvalidoDoIp(String ip) throws Exception {
@@ -365,35 +335,6 @@ class AutenticacaoTest {
 					return request;
 				})
 				.contentType(MediaType.APPLICATION_JSON).content("{}"));
-	}
-
-	private static String cadastroJson(String email, String fuso) {
-		String campoFuso = fuso == null ? "" : ", \"fusoHorario\": \"" + fuso + "\"";
-		return """
-				{"nomeEmpresa": "Assistência Teste", "nomeDono": "Dona Teste", "email": "%s", "senha": "%s"%s}"""
-				.formatted(email, SENHA, campoFuso);
-	}
-
-	private ResultActions tentarLogin(String email, String senha) throws Exception {
-		return mvc.perform(post("/api/auth/login").with(comoNavegador())
-				.contentType(MediaType.APPLICATION_JSON).content(loginJson(email, senha)));
-	}
-
-	private MockHttpSession login(String email, String senha) throws Exception {
-		MvcResult resultado = tentarLogin(email, senha).andExpect(status().isOk()).andReturn();
-		return (MockHttpSession) resultado.getRequest().getSession(false);
-	}
-
-	private static String loginJson(String email, String senha) {
-		return """
-				{"email": "%s", "senha": "%s"}""".formatted(email, senha);
-	}
-
-	private ResultActions trocarSenha(MockHttpSession sessao, String senhaAtual, String novaSenha) throws Exception {
-		return mvc.perform(post("/api/auth/senha").session(sessao).with(comoNavegador())
-				.contentType(MediaType.APPLICATION_JSON)
-				.content("""
-						{"senhaAtual": "%s", "novaSenha": "%s"}""".formatted(senhaAtual, novaSenha)));
 	}
 
 }

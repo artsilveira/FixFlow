@@ -333,7 +333,7 @@ Só com o que os dados permitem: OS abertas por status, OS concluídas por mês,
 ## 6. Regras transacionais
 
 1. Um caso de uso é uma transação (`@Transactional` no service), em `READ COMMITTED`.
-2. **Locks explícitos só nesta ordem:** `empresa` (pelo `UPDATE` do contador) → `ordem_servico` → `peca` (em ordem crescente de id). Nunca `SELECT ... FOR UPDATE` em `empresa`, `usuario`, `cliente` ou `equipamento`, nem alteração de colunas de PK ou `UNIQUE` delas. Os locks `FOR KEY SHARE` que as FKs tomam nas linhas referenciadas são compatíveis com os `UPDATE` comuns e não formam ciclos.
+2. **Locks explícitos só nesta ordem:** `empresa` (pelo `UPDATE` do contador, ou por `SELECT ... FOR NO KEY UPDATE`, que toma o mesmo lock) → `ordem_servico` → `peca` (em ordem crescente de id). Nunca `SELECT ... FOR UPDATE` em `empresa`, `usuario`, `cliente` ou `equipamento`, nem alteração de colunas de PK ou `UNIQUE` delas. Os locks `FOR KEY SHARE` que as FKs tomam nas linhas referenciadas são compatíveis com os `UPDATE` comuns e não formam ciclos.
 3. **Toda alteração de uma OS ou de suas linhas dependentes** (orçamento, itens, link, histórico, movimentos) começa com o lock pessimista da OS (`PESSIMISTIC_WRITE`), filtrado por `empresa_id`. Ações internas comparam a `versao` que a tela mostrou com a do banco; se diferir, 409.
 4. **A `versao` da OS só é incrementada quando há alteração efetiva.** Se a própria OS mudou, o Hibernate incrementa. Se só as linhas dependentes mudaram, o lock é promovido para `PESSIMISTIC_FORCE_INCREMENT`, com a linha já travada. Caminhos idempotentes que não alteram nada retornam sem incrementar. Operações rejeitadas não incrementam, porque o rollback desfaz tudo.
 5. **Criar OS:** contador da empresa, depois a OS, depois o histórico.
@@ -344,6 +344,7 @@ Só com o que os dados permitem: OS abertas por status, OS concluídas por mês,
 10. **Estoque:** só `UPDATE` relativo e condicional, mais o movimento, na mesma transação. Consumo e devolução travam a OS antes da peça. `ENTRADA` e `AJUSTE` travam só a peça. Nunca ler o saldo e gravar a partir do Java.
 11. **Cancelar ou concluir com devoluções:** OS, depois as peças em ordem crescente, depois os movimentos, depois o status. Tudo ou nada.
 12. **Garantia:** calculada uma vez, na entrega, e gravada.
+13. **Último dono:** a empresa tem sempre pelo menos um `DONO` ativo. Desativar e rebaixar travam a empresa antes de contar os donos ativos, para que duas alterações simultâneas não removam os dois últimos.
 
 ---
 
@@ -355,6 +356,7 @@ Todos com Testcontainers e PostgreSQL real. Os de concorrência usam várias thr
 - Para cada endpoint, um usuário da empresa B que acessa ou altera recurso da empresa A recebe 404.
 - O banco rejeita referência cruzada entre empresas nas FKs de negócio e nas de usuário (inserção direta via JDBC).
 - `FUNCIONARIO` não cancela OS nem gerencia usuários.
+- A empresa nunca fica sem `DONO` ativo, nem com dois donos se desativando ao mesmo tempo.
 
 **Sessão**
 - Usuário desativado recebe 401 com a sessão antiga.
