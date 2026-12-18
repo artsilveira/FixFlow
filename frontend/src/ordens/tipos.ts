@@ -31,6 +31,31 @@ export type ItemHistorico = {
   criadoEm: string
 }
 
+export type StatusOrcamento = 'RASCUNHO' | 'ENVIADO' | 'APROVADO' | 'RECUSADO'
+
+export type CanalDecisao = 'BALCAO' | 'TELEFONE' | 'MENSAGEM' | 'LINK_PUBLICO'
+
+export type ItemOrcamento = {
+  tipo: 'SERVICO' | 'PECA'
+  descricao: string
+  quantidade: number
+  valorUnitario: number
+}
+
+export type Orcamento = {
+  id: number
+  numeroVersao: number
+  status: StatusOrcamento
+  observacao: string | null
+  enviadoEm: string | null
+  decididoEm: string | null
+  canalDecisao: CanalDecisao | null
+  motivoRecusa: string | null
+  substituidoEm: string | null
+  itens: ItemOrcamento[]
+  total: number
+}
+
 export type OrdemServico = {
   id: number
   numero: number
@@ -54,6 +79,7 @@ export type OrdemServico = {
     clienteTelefone: string
   }
   historico: ItemHistorico[]
+  orcamentos: Orcamento[]
 }
 
 export const NOME_DO_STATUS: Record<StatusOS, string> = {
@@ -75,6 +101,19 @@ export const NOME_DO_RESULTADO: Record<ResultadoOS, string> = {
 /** Status com o resultado, quando houver: "Aguardando retirada, sem conserto". */
 export function descreverStatus(status: StatusOS, resultado: ResultadoOS | null): string {
   return resultado ? `${NOME_DO_STATUS[status]}, ${NOME_DO_RESULTADO[resultado]}` : NOME_DO_STATUS[status]
+}
+
+export const NOME_DO_CANAL: Record<CanalDecisao, string> = {
+  BALCAO: 'no balcão',
+  TELEFONE: 'por telefone',
+  MENSAGEM: 'por mensagem',
+  LINK_PUBLICO: 'pelo link',
+}
+
+const REAIS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' })
+
+export function formatarDinheiro(valor: number): string {
+  return REAIS.format(valor)
 }
 
 /** O número como aparece na etiqueta: 7 vira 0007. */

@@ -6,6 +6,8 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -28,11 +30,16 @@ class OrdemServicoService {
 
 	private final OrdemServicoRepository ordens;
 	private final HistoricoOSRepository historico;
+	private final OrcamentoRepository orcamentos;
+	private final OrcamentoItemRepository itens;
 	private final JdbcClient jdbc;
 
-	OrdemServicoService(OrdemServicoRepository ordens, HistoricoOSRepository historico, JdbcClient jdbc) {
+	OrdemServicoService(OrdemServicoRepository ordens, HistoricoOSRepository historico,
+			OrcamentoRepository orcamentos, OrcamentoItemRepository itens, JdbcClient jdbc) {
 		this.ordens = ordens;
 		this.historico = historico;
+		this.orcamentos = orcamentos;
+		this.itens = itens;
 		this.jdbc = jdbc;
 	}
 
@@ -80,6 +87,12 @@ class OrdemServicoService {
 	}
 
 	@Transactional
+	OsDetalhada concluirReparo(UsuarioAutenticado usuario, long id, int versao, String observacao) {
+		return transicionar(usuario, travar(usuario, id, versao), StatusOS.AGUARDANDO_RETIRADA,
+				ResultadoOS.REPARADO, observacao);
+	}
+
+	@Transactional
 	OsDetalhada cancelar(UsuarioAutenticado usuario, long id, int versao, String motivo) {
 		if (usuario.papel() != Papel.DONO) {
 			throw new ResponseStatusException(FORBIDDEN, "Só o dono cancela uma OS");
@@ -87,7 +100,7 @@ class OrdemServicoService {
 		return transicionar(usuario, travar(usuario, id, versao), StatusOS.CANCELADA, null, motivo);
 	}
 
-	private OsDetalhada transicionar(UsuarioAutenticado usuario, OrdemServico os, StatusOS destino,
+	OsDetalhada transicionar(UsuarioAutenticado usuario, OrdemServico os, StatusOS destino,
 			ResultadoOS resultado, String observacao) {
 		StatusOS anterior = os.getStatus();
 		os.mudarPara(destino, resultado);
@@ -96,23 +109,44 @@ class OrdemServicoService {
 	}
 
 	/** Grava agora para a resposta já trazer a versão nova. */
-	private OsDetalhada concluir(UsuarioAutenticado usuario, OrdemServico os) {
+	OsDetalhada concluir(UsuarioAutenticado usuario, OrdemServico os) {
 		ordens.flush();
 		return detalhar(os, usuario.empresaId());
 	}
 
-	private OsDetalhada detalhar(OrdemServico os, long empresaId) {
+	OsDetalhada detalhar(OrdemServico os, long empresaId) {
 		AparelhoDaOS aparelho = ordens.buscarAparelho(os.getEquipamentoId(), empresaId).orElseThrow();
-		return new OsDetalhada(os, aparelho, ordens.listarHistorico(os.getId()));
+		return new OsDetalhada(os, aparelho, ordens.listarHistorico(os.getId()), orcamentosDa(os));
 	}
 
-	private OrdemServico travar(UsuarioAutenticado usuario, long id, int versao) {
-		OrdemServico os = ordens.travar(id, usuario.empresaId()).orElseThrow(OrdemServicoService::naoEncontrada);
+	/** Versões da mais nova para a mais antiga, cada uma com seus itens. */
+	private List<OrcamentoDaOS> orcamentosDa(OrdemServico os) {
+		List<Orcamento> versoes = orcamentos.findByOrdemServicoIdOrderByNumeroVersaoDesc(os.getId());
+		Map<Long, List<ItemOrcamento>> itensPorVersao = itens
+				.findByOrcamentoIdInOrderById(versoes.stream().map(Orcamento::getId).toList()).stream()
+				.collect(Collectors.groupingBy(OrcamentoItem::getOrcamentoId,
+						Collectors.mapping(OrcamentoItem::comoItem, Collectors.toList())));
+		return versoes.stream()
+				.map(versao -> OrcamentoDaOS.de(versao, itensPorVersao.getOrDefault(versao.getId(), List.of())))
+				.toList();
+	}
+
+	OrdemServico travar(UsuarioAutenticado usuario, long id, int versao) {
+		OrdemServico os = travar(usuario, id);
+		conferirVersao(os, versao);
+		return os;
+	}
+
+	/** Trava sem conferir a versão, para os caminhos que precisam olhar o estado antes. */
+	OrdemServico travar(UsuarioAutenticado usuario, long id) {
+		return ordens.travar(id, usuario.empresaId()).orElseThrow(OrdemServicoService::naoEncontrada);
+	}
+
+	static void conferirVersao(OrdemServico os, int versao) {
 		if (os.getVersao() != versao) {
 			throw new ResponseStatusException(CONFLICT,
 					"A OS foi alterada por outra pessoa enquanto você a via. Recarregue para ver a versão atual.");
 		}
-		return os;
 	}
 
 	/** O UPDATE trava a linha da empresa: OS da mesma loja são numeradas uma de cada vez, sem buracos. */
@@ -130,7 +164,8 @@ class OrdemServicoService {
 		return new ResponseStatusException(NOT_FOUND, "OS não encontrada");
 	}
 
-	record OsDetalhada(OrdemServico os, AparelhoDaOS aparelho, List<ItemHistorico> historico) {
+	record OsDetalhada(OrdemServico os, AparelhoDaOS aparelho, List<ItemHistorico> historico,
+			List<OrcamentoDaOS> orcamentos) {
 	}
 
 }

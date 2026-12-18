@@ -71,6 +71,12 @@ class OrdemServicoController {
 		return OsResponse.de(service.concluirSemConserto(usuario, id, request.versao(), request.observacao()));
 	}
 
+	@PostMapping("/{id}/concluir-reparo")
+	OsResponse concluirReparo(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable long id,
+			@Valid @RequestBody AcaoRequest request) {
+		return OsResponse.de(service.concluirReparo(usuario, id, request.versao(), request.observacao()));
+	}
+
 	@PostMapping("/{id}/cancelar")
 	OsResponse cancelar(@AuthenticationPrincipal UsuarioAutenticado usuario, @PathVariable long id,
 			@Valid @RequestBody CancelarRequest request) {
@@ -125,20 +131,21 @@ class OrdemServicoController {
 
 	record OsResponse(Long id, Long numero, StatusOS status, ResultadoOS resultado, String defeitoRelatado,
 			String estadoEntrada, String acessorios, String diagnostico, LocalDate previsaoEntrega,
-			Instant criadoEm, int versao, AparelhoDaOS aparelho, List<ItemHistorico> historico) {
+			Instant criadoEm, int versao, AparelhoDaOS aparelho, List<ItemHistorico> historico,
+			List<OrcamentoDaOS> orcamentos) {
 
 		static OsResponse de(OsDetalhada detalhe) {
 			OrdemServico os = detalhe.os();
 			return new OsResponse(os.getId(), os.getNumero(), os.getStatus(), os.getResultado(),
 					os.getDefeitoRelatado(), os.getEstadoEntrada(), os.getAcessorios(), os.getDiagnostico(),
 					os.getPrevisaoEntrega(), os.getCriadoEm(), os.getVersao(), detalhe.aparelho(),
-					detalhe.historico());
+					detalhe.historico(), detalhe.orcamentos());
 		}
 
 	}
 
 	/** strip() trata espaços Unicode como brancos; texto vazio vira nulo. */
-	private static String limpar(String texto) {
+	static String limpar(String texto) {
 		String limpo = texto == null ? null : texto.strip();
 		return limpo == null || limpo.isEmpty() ? null : limpo;
 	}

@@ -34,8 +34,34 @@ const OS = {
     clienteTelefone: '11988887777',
   },
   historico: [
-    { statusAnterior: null, statusNovo: 'RECEBIDA', observacao: null, usuarioNome: 'Ana', criadoEm: '2026-12-18T13:00:00Z' },
+    {
+      statusAnterior: null,
+      statusNovo: 'RECEBIDA',
+      observacao: null,
+      usuarioNome: 'Ana',
+      criadoEm: '2026-12-18T13:00:00Z',
+    },
   ],
+  orcamentos: [] as unknown[],
+}
+
+const EM_DIAGNOSTICO = { ...OS, status: 'EM_DIAGNOSTICO', diagnostico: 'Tela quebrada', versao: 2 }
+
+const VERSAO_1 = {
+  id: 40,
+  numeroVersao: 1,
+  status: 'ENVIADO',
+  observacao: null,
+  enviadoEm: '2026-12-18T14:00:00Z',
+  decididoEm: null,
+  canalDecisao: null,
+  motivoRecusa: null,
+  substituidoEm: null,
+  itens: [
+    { tipo: 'PECA', descricao: 'Tela original', quantidade: 1, valorUnitario: 450 },
+    { tipo: 'SERVICO', descricao: 'Troca da tela', quantidade: 1, valorUnitario: 80.5 },
+  ],
+  total: 530.5,
 }
 
 function abrir(caminho: string) {
@@ -61,8 +87,19 @@ describe('ordens de serviço', () => {
     servidorFalso({
       'GET /api/auth/eu': { corpo: DONO },
       'GET /api/ordens': {
-        corpo: [{ id: 10, numero: 7, status: 'EM_DIAGNOSTICO', resultado: null, marca: 'Apple', modelo: 'iPhone 12',
-          clienteNome: 'Maria Souza', criadoEm: '2026-12-18T13:00:00Z', previsaoEntrega: '2026-12-20' }],
+        corpo: [
+          {
+            id: 10,
+            numero: 7,
+            status: 'EM_DIAGNOSTICO',
+            resultado: null,
+            marca: 'Apple',
+            modelo: 'iPhone 12',
+            clienteNome: 'Maria Souza',
+            criadoEm: '2026-12-18T13:00:00Z',
+            previsaoEntrega: '2026-12-20',
+          },
+        ],
       },
     })
     abrir('/ordens')
@@ -120,7 +157,9 @@ describe('ordens de serviço', () => {
       'GET /api/ordens/10': { corpo: OS },
       'POST /api/ordens/10/iniciar-diagnostico': {
         status: 409,
-        corpo: { detail: 'A OS foi alterada por outra pessoa enquanto você a via. Recarregue para ver a versão atual.' },
+        corpo: {
+          detail: 'A OS foi alterada por outra pessoa enquanto você a via. Recarregue para ver a versão atual.',
+        },
       },
     })
     abrir('/ordens/10')
@@ -146,5 +185,78 @@ describe('ordens de serviço', () => {
 
     expect(await screen.findByText('Sem diagnóstico registrado.')).toBeInTheDocument()
     expect(corpoEnviado(fetch, 'POST')).toEqual({ motivo: 'Cliente desistiu', versao: 0 })
+  })
+
+  it('monta o orçamento item a item e salva o rascunho', async () => {
+    const fetch = servidorFalso({
+      'GET /api/auth/eu': { corpo: FUNCIONARIO },
+      'GET /api/ordens/10': { corpo: EM_DIAGNOSTICO },
+      'PUT /api/ordens/10/orcamento/rascunho': {
+        corpo: { ...EM_DIAGNOSTICO, versao: 3, orcamentos: [{ ...VERSAO_1, status: 'RASCUNHO', enviadoEm: null }] },
+      },
+    })
+    abrir('/ordens/10')
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Fazer orçamento' }))
+    const editor = screen.getByRole('form', { name: 'Editar orçamento' })
+    await userEvent.type(within(editor).getByLabelText('Descrição'), 'Troca da tela')
+    await userEvent.type(within(editor).getByLabelText('Valor (R$)'), '80.5')
+    await userEvent.click(within(editor).getByRole('button', { name: 'Adicionar item' }))
+    await userEvent.selectOptions(within(editor).getAllByLabelText('Tipo')[1], 'PECA')
+    await userEvent.type(within(editor).getAllByLabelText('Descrição')[1], 'Tela original')
+    await userEvent.type(within(editor).getAllByLabelText('Valor (R$)')[1], '450')
+    expect(within(editor).getByText(/530,50/)).toBeInTheDocument()
+    await userEvent.click(within(editor).getByRole('button', { name: 'Salvar rascunho' }))
+
+    expect(await screen.findByRole('button', { name: 'Enviar ao cliente' })).toBeInTheDocument()
+    expect(screen.queryByRole('form', { name: 'Editar orçamento' })).not.toBeInTheDocument()
+    expect(corpoEnviado(fetch, 'PUT')).toEqual({
+      versao: 2,
+      observacao: '',
+      itens: [
+        { tipo: 'SERVICO', descricao: 'Troca da tela', quantidade: 1, valorUnitario: 80.5 },
+        { tipo: 'PECA', descricao: 'Tela original', quantidade: 1, valorUnitario: 450 },
+      ],
+    })
+  })
+
+  it('registra a aprovação do cliente com o canal', async () => {
+    const aguardando = { ...EM_DIAGNOSTICO, status: 'AGUARDANDO_APROVACAO', versao: 4, orcamentos: [VERSAO_1] }
+    const fetch = servidorFalso({
+      'GET /api/auth/eu': { corpo: FUNCIONARIO },
+      'GET /api/ordens/10': { corpo: aguardando },
+      'POST /api/ordens/10/orcamento/40/aprovar': {
+        corpo: {
+          ...aguardando,
+          status: 'EM_REPARO',
+          versao: 5,
+          orcamentos: [
+            { ...VERSAO_1, status: 'APROVADO', decididoEm: '2026-12-18T15:00:00Z', canalDecisao: 'TELEFONE' },
+          ],
+        },
+      },
+    })
+    abrir('/ordens/10')
+
+    expect(await screen.findByText('R$ 530,50')).toBeInTheDocument()
+    await userEvent.selectOptions(screen.getByLabelText('Como o cliente respondeu'), 'TELEFONE')
+    await userEvent.click(screen.getByRole('button', { name: 'Cliente aprovou' }))
+
+    expect(await screen.findByText(/Aprovado por telefone/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Concluir reparo' })).toBeInTheDocument()
+    expect(corpoEnviado(fetch, 'POST')).toEqual({ canal: 'TELEFONE', motivo: '', versao: 4 })
+  })
+
+  it('numa revisão durante o reparo, pede o motivo da nova versão', async () => {
+    const aprovado = { ...VERSAO_1, status: 'APROVADO', decididoEm: '2026-12-18T15:00:00Z', canalDecisao: 'BALCAO' }
+    const rascunho = { ...VERSAO_1, id: 41, numeroVersao: 2, status: 'RASCUNHO', enviadoEm: null }
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: FUNCIONARIO },
+      'GET /api/ordens/10': { corpo: { ...EM_DIAGNOSTICO, status: 'EM_REPARO', orcamentos: [rascunho, aprovado] } },
+    })
+    abrir('/ordens/10')
+
+    expect(await screen.findByLabelText('Motivo da nova versão')).toBeRequired()
+    expect(screen.getByRole('button', { name: 'Editar rascunho' })).toBeInTheDocument()
   })
 })
