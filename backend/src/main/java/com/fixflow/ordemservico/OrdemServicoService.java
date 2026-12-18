@@ -96,7 +96,7 @@ class OrdemServicoService {
 		boolean soDigitos = !digitos.isEmpty() && texto.chars().noneMatch(Character::isLetter);
 		long numero = soDigitos && digitos.length() <= 12 ? Long.parseLong(digitos) : -1;
 		String telefone = soDigitos && digitos.length() >= 4 ? "%" + digitos + "%" : "";
-		String padrao = "%" + texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+		String padrao = "%" + escaparCuringas(texto) + "%";
 		return ordens.buscar(empresaId, numero, telefone, padrao, Limit.of(LIMITE_DA_BUSCA));
 	}
 
@@ -232,6 +232,10 @@ class OrdemServicoService {
 
 	private static ResponseStatusException naoEncontrada() {
 		return new ResponseStatusException(NOT_FOUND, "OS não encontrada");
+	}
+
+	private static String escaparCuringas(String texto) {
+		return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 	}
 
 	record OsDetalhada(OrdemServico os, AparelhoDaOS aparelho, List<ItemHistorico> historico,
