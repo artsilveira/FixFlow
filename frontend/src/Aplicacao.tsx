@@ -3,6 +3,9 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Cadastro } from './autenticacao/Cadastro'
 import { Entrar } from './autenticacao/Entrar'
 import { TrocarSenha } from './autenticacao/TrocarSenha'
+import { Clientes } from './clientes/Clientes'
+import { DetalheCliente } from './clientes/DetalheCliente'
+import { NovoCliente } from './clientes/NovoCliente'
 import { Equipe } from './equipe/Equipe'
 import { LayoutDoSistema } from './LayoutDoSistema'
 import { ProvedorSessao, useSessao } from './sessao'
@@ -29,7 +32,10 @@ export function Rotas() {
           </Protegida>
         }
       >
-        <Route index element={<Inicio />} />
+        <Route index element={<Navigate to="/clientes" replace />} />
+        <Route path="clientes" element={<Clientes />} />
+        <Route path="clientes/novo" element={<NovoCliente />} />
+        <Route path="clientes/:id" element={<DetalheCliente />} />
         <Route path="senha" element={<TrocarSenha />} />
         <Route path="equipe" element={<Equipe />} />
       </Route>
@@ -53,18 +59,4 @@ function Protegida({ children }: { children: ReactNode }) {
     return <Navigate to="/senha" replace />
   }
   return children
-}
-
-/** Enquanto as ordens de serviço não existem, o dono começa pela equipe. */
-function Inicio() {
-  const { usuario } = useSessao()
-  if (usuario?.papel === 'DONO') {
-    return <Navigate to="/equipe" replace />
-  }
-  return (
-    <div className="max-w-xl">
-      <h1 className="estreita mb-2 text-4xl">Olá, {usuario?.nome}</h1>
-      <p className="text-mudo">As ordens de serviço chegam nas próximas versões do FixFlow.</p>
-    </div>
-  )
 }

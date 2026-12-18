@@ -13,6 +13,7 @@ export function LayoutDoSistema() {
         <p className="hidden px-3 text-sm text-[#a9bdb8] md:mb-6 md:block">{usuario?.nome}</p>
         {!bloqueado && (
           <>
+            <ItemDoMenu para="/clientes">Clientes</ItemDoMenu>
             {usuario?.papel === 'DONO' && <ItemDoMenu para="/equipe">Equipe</ItemDoMenu>}
             <ItemDoMenu para="/senha">Trocar senha</ItemDoMenu>
           </>

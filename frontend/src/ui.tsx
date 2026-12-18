@@ -1,5 +1,8 @@
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode } from 'react'
 
+/** Aparência comum de input, select e textarea. */
+export const CLASSE_DO_CONTROLE = 'w-full rounded border-[1.5px] border-linha bg-white px-3.5 py-3 focus:border-grafite'
+
 const VARIANTES = {
   primario: 'rounded bg-etiqueta px-5 py-3 text-grafite hover:bg-[#e3b422]',
   escuro: 'rounded bg-grafite px-5 py-3 text-white hover:bg-black',
@@ -30,7 +33,7 @@ export function Campo({ rotulo, id, dica, ...props }: PropsCampo) {
         id={id}
         name={id}
         aria-describedby={dica ? `${id}-dica` : undefined}
-        className="w-full rounded border-[1.5px] border-linha bg-white px-3.5 py-3 focus:border-grafite"
+        className={CLASSE_DO_CONTROLE}
         {...props}
       />
       {dica && (
