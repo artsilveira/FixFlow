@@ -29,11 +29,11 @@ describe('rotas', () => {
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
   })
 
-  it('depois de entrar, o dono cai na equipe', async () => {
+  it('depois de entrar, cai na lista de clientes', async () => {
     servidorFalso({
       'GET /api/auth/eu': SEM_SESSAO,
       'POST /api/auth/login': { corpo: DONO },
-      'GET /api/usuarios': { corpo: [{ ...DONO, ativo: true }] },
+      'GET /api/clientes?busca=': { corpo: [] },
     })
     abrir('/entrar')
 
@@ -41,7 +41,7 @@ describe('rotas', () => {
     await userEvent.type(screen.getByLabelText('Senha'), 'senha-secreta')
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }))
 
-    expect(await screen.findByRole('heading', { name: 'Equipe' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Clientes' })).toBeInTheDocument()
   })
 
   it('mostra o erro de login devolvido pelo backend', async () => {
@@ -81,11 +81,11 @@ describe('rotas', () => {
   })
 
   it('o funcionário não vê a equipe no menu', async () => {
-    servidorFalso({ 'GET /api/auth/eu': { corpo: FUNCIONARIO } })
+    servidorFalso({ 'GET /api/auth/eu': { corpo: FUNCIONARIO }, 'GET /api/clientes?busca=': { corpo: [] } })
 
     abrir('/')
 
-    expect(await screen.findByRole('link', { name: 'Trocar senha' })).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Clientes' })).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Equipe' })).not.toBeInTheDocument()
   })
 })

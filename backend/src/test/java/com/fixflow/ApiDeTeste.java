@@ -13,6 +13,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import com.jayway.jsonpath.JsonPath;
+
 import jakarta.servlet.http.Cookie;
 
 /**
@@ -80,6 +82,21 @@ public class ApiDeTeste {
 		String email = emailNovo();
 		cadastrar(email, null).andExpect(status().isCreated());
 		return login(email, SENHA);
+	}
+
+	/** Cria um funcionário na empresa do dono e devolve a sessão dele, já com senha própria. */
+	public MockHttpSession novoFuncionario(MockHttpSession dono) throws Exception {
+		String email = emailNovo();
+		String resposta = mvc.perform(post("/api/usuarios").session(dono).with(comoNavegador())
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("""
+						{"nome": "Funcionário Teste", "email": "%s", "papel": "FUNCIONARIO"}""".formatted(email)))
+				.andExpect(status().isCreated())
+				.andReturn().getResponse().getContentAsString();
+		String senhaProvisoria = JsonPath.read(resposta, "$.senhaProvisoria");
+		MockHttpSession funcionario = login(email, senhaProvisoria);
+		trocarSenha(funcionario, senhaProvisoria, SENHA).andExpect(status().isNoContent());
+		return funcionario;
 	}
 
 	public ResultActions tentarLogin(String email, String senha) throws Exception {
