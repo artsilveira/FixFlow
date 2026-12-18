@@ -8,8 +8,8 @@ Sistema de gestão de ordens de serviço para pequenas assistências técnicas d
 
 - **Backend:** Java 25, Spring Boot 4.2, Spring Data JPA, Flyway
 - **Banco:** PostgreSQL 18
-- **Testes:** JUnit 5 e Testcontainers (PostgreSQL real, sem mocks de banco)
-- **Frontend:** React, Vite e Tailwind (a partir da entrega 4)
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS 4 e React Router
+- **Testes:** JUnit 5 e Testcontainers no backend (PostgreSQL real, sem mocks de banco); Vitest e Testing Library no frontend
 
 ## Documentação
 
@@ -20,6 +20,7 @@ Sistema de gestão de ordens de serviço para pequenas assistências técnicas d
 
 ```
 backend/        API Spring Boot
+frontend/       interface web (React)
 docs/           modelagem e ADRs
 compose.yaml    PostgreSQL para desenvolvimento local
 ```
@@ -28,6 +29,8 @@ compose.yaml    PostgreSQL para desenvolvimento local
 
 - **JDK 25 ou mais novo.** O alvo do projeto é o Java 25 (`java.version` no `pom.xml`), e o CI usa exatamente o 25. Com um JDK mais novo, o código continua restrito à linguagem e às APIs do 25. Para paridade total com o CI, aponte o `JAVA_HOME` para um JDK 25.
 - **Docker em execução.** Os testes de integração usam o Testcontainers, que sobe um PostgreSQL próprio a cada execução.
+
+- **Node.js 26 ou mais novo**, para o frontend.
 
 Não é preciso instalar Maven: o projeto traz o Maven Wrapper.
 
@@ -49,6 +52,16 @@ cd backend
 ./mvnw verify
 ```
 
+Frontend (lint, testes e build, como no CI):
+
+```bash
+cd frontend
+npm ci
+npm run lint
+npm test
+npm run build
+```
+
 ## Rodar a aplicação localmente
 
 O `compose.yaml` sobe um PostgreSQL com dados persistentes, na porta **5433** (para não disputar a 5432 com um PostgreSQL instalado na máquina).
@@ -68,6 +81,16 @@ docker compose up -d
 cd backend
 ./mvnw spring-boot:run
 ```
+
+Em outro terminal, o frontend:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+A interface fica em http://localhost:5173. O servidor do Vite repassa as chamadas a `/api` para o backend na porta 8080, então a interface e a API ficam no mesmo domínio e o cookie de sessão funciona sem CORS, como em produção.
 
 As credenciais do `compose.yaml` e os valores padrão do `application.yml` servem só ao ambiente local. Em outros ambientes, a conexão é configurada pelas variáveis `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`.
 

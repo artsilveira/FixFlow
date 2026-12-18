@@ -1,0 +1,32 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+@theme {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --color-tapete: #2e4b45;
+  --color-tapete-claro: #3d615a;
+  --color-papel: #f1f3f2;
+  --color-grafite: #1d2422;
+  --color-etiqueta: #f2c230;
+  --color-linha: #c8d0cd;
+  --color-alerta: #b3261e;
+  --color-mudo: #5b6763;
+  --color-aviso: #fff6d6;
+}
+
+@layer base {
+  body {
+    @apply bg-papel font-sans text-grafite antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-etiqueta);
+    outline-offset: 2px;
+  }
+}
+
+@utility estreita {
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.05;
+}
