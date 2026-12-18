@@ -7,6 +7,7 @@ import { Clientes } from './clientes/Clientes'
 import { DetalheCliente } from './clientes/DetalheCliente'
 import { NovoCliente } from './clientes/NovoCliente'
 import { Equipe } from './equipe/Equipe'
+import { Acompanhamento } from './ordens/Acompanhamento'
 import { ComprovanteOS } from './ordens/ComprovanteOS'
 import { DetalheOS } from './ordens/DetalheOS'
 import { NovaOS } from './ordens/NovaOS'
@@ -29,6 +30,7 @@ export function Rotas() {
     <Routes>
       <Route path="/entrar" element={<Entrar />} />
       <Route path="/cadastro" element={<Cadastro />} />
+      <Route path="/acompanhar/:token" element={<Acompanhamento />} />
       <Route
         element={
           <Protegida>

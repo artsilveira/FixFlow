@@ -89,6 +89,7 @@ export type OrdemServico = {
   }
   historico: ItemHistorico[]
   orcamentos: Orcamento[]
+  linkPublico: { criadoEm: string; expiraEm: string } | null
 }
 
 export const NOME_DO_STATUS: Record<StatusOS, string> = {

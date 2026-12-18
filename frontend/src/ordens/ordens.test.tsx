@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProvedorSessao } from '../sessao'
-import { servidorFalso } from '../testes/servidorFalso'
+import { SEM_SESSAO, servidorFalso } from '../testes/servidorFalso'
+import { Acompanhamento } from './Acompanhamento'
 import { ComprovanteOS } from './ComprovanteOS'
 import { DetalheOS } from './DetalheOS'
 import { NovaOS } from './NovaOS'
@@ -48,6 +49,7 @@ const OS = {
   garantiaDias: null as number | null,
   garantiaAte: null as string | null,
   retornoEmGarantia: null as unknown,
+  linkPublico: null as unknown,
 }
 
 const EM_DIAGNOSTICO = { ...OS, status: 'EM_DIAGNOSTICO', diagnostico: 'Tela quebrada', versao: 2 }
@@ -79,6 +81,7 @@ function abrir(caminho: string) {
           <Route path="/ordens/nova" element={<NovaOS />} />
           <Route path="/ordens/:id" element={<DetalheOS />} />
           <Route path="/ordens/:id/comprovante" element={<ComprovanteOS />} />
+          <Route path="/acompanhar/:token" element={<Acompanhamento />} />
         </Routes>
       </ProvedorSessao>
     </MemoryRouter>,
@@ -399,5 +402,85 @@ describe('ordens de serviço', () => {
     expect(screen.getByText('R$ 530,50')).toBeInTheDocument()
     expect(screen.getByText('18/03/2027')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Imprimir' })).toBeInTheDocument()
+  })
+
+  it('gera o link para o cliente e mostra o endereço uma única vez', async () => {
+    const comLink = {
+      ...OS,
+      versao: 1,
+      linkPublico: { criadoEm: '2026-12-18T13:00:00Z', expiraEm: '2027-01-17T13:00:00Z' },
+    }
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/ordens/10': { corpo: OS },
+      'POST /api/ordens/10/link': (corpo) => {
+        expect(corpo).toEqual({ versao: 0 })
+        return { corpo: { token: 'abc123', os: comLink } }
+      },
+    })
+    const usuario = userEvent.setup()
+    abrir('/ordens/10')
+
+    await usuario.click(await screen.findByRole('button', { name: 'Gerar link' }))
+
+    expect(await screen.findByLabelText('Link de acompanhamento')).toHaveValue(
+      `${window.location.origin}/acompanhar/abc123`,
+    )
+    await usuario.click(screen.getByRole('button', { name: 'Copiar link' }))
+    expect(await screen.findByRole('button', { name: 'Link copiado' })).toBeInTheDocument()
+    expect(await navigator.clipboard.readText()).toBe(`${window.location.origin}/acompanhar/abc123`)
+  })
+
+  it('com link ativo, mostra a validade e permite revogar', async () => {
+    const comLink = {
+      ...OS,
+      versao: 1,
+      linkPublico: { criadoEm: '2026-12-18T13:00:00Z', expiraEm: '2027-01-17T13:00:00Z' },
+    }
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/ordens/10': { corpo: comLink },
+      'POST /api/ordens/10/link/revogar': { corpo: { ...OS, versao: 2 } },
+    })
+    abrir('/ordens/10')
+
+    expect(await screen.findByText('17/01/2027')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Revogar link' }))
+
+    expect(await screen.findByRole('button', { name: 'Gerar link' })).toBeInTheDocument()
+  })
+
+  it('o cliente vê a situação e o orçamento pelo link, sem login', async () => {
+    servidorFalso({
+      'GET /api/auth/eu': SEM_SESSAO,
+      'GET /api/publico/os/abc123': {
+        corpo: {
+          loja: 'Central do Celular',
+          numero: 7,
+          marca: 'Apple',
+          modelo: 'iPhone 12',
+          status: 'AGUARDANDO_APROVACAO',
+          resultado: null,
+          previsaoEntrega: null,
+          orcamento: { numeroVersao: 1, status: 'ENVIADO', observacao: null, itens: VERSAO_1.itens, total: 530.5 },
+        },
+      },
+    })
+    abrir('/acompanhar/abc123')
+
+    expect(await screen.findByText('Central do Celular')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('aguarda a sua decisão')
+    expect(screen.getByText('R$ 530,50')).toBeInTheDocument()
+    expect(screen.getByText('Versão 1, aguardando a sua decisão')).toBeInTheDocument()
+  })
+
+  it('link inválido explica que é preciso pedir outro', async () => {
+    servidorFalso({
+      'GET /api/auth/eu': SEM_SESSAO,
+      'GET /api/publico/os/velho': { status: 404, corpo: { status: 404 } },
+    })
+    abrir('/acompanhar/velho')
+
+    expect(await screen.findByText(/Peça um novo à loja/)).toBeInTheDocument()
   })
 })

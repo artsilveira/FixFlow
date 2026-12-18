@@ -6,6 +6,7 @@ import { useSessao } from '../sessao'
 import { AreaDeTexto, Botao, Campo, MensagemDeErro } from '../ui'
 import { useEnvio } from '../useEnvio'
 import { EtiquetaDaOS } from './EtiquetaDaOS'
+import { LinkDoCliente, type LinkGerado } from './LinkDoCliente'
 import { SecaoOrcamento, type Executar } from './Orcamento'
 import {
   descreverStatus,
@@ -46,6 +47,20 @@ export function DetalheOS() {
       aceita = true
     })
     return aceita
+  }
+
+  /** A resposta traz o token, que só aparece aqui, e a OS com a versão nova. */
+  async function gerarLink(): Promise<LinkGerado | null> {
+    let novo: LinkGerado | null = null
+    await acao.enviar(async () => {
+      const gerado = await api<{ token: string; os: OrdemServico }>(`${caminho}/link`, {
+        metodo: 'POST',
+        corpo: { versao: os!.versao },
+      })
+      setOs(gerado.os)
+      novo = { token: gerado.token, criadoEm: gerado.os.linkPublico!.criadoEm }
+    })
+    return novo
   }
 
   function recarregar() {
@@ -190,7 +205,15 @@ export function DetalheOS() {
           )}
         </div>
 
-        <Historico os={os} />
+        <div>
+          <LinkDoCliente
+            os={os}
+            enviando={acao.enviando}
+            aoGerar={gerarLink}
+            aoRevogar={() => void executar('link/revogar', {})}
+          />
+          <Historico os={os} />
+        </div>
       </div>
     </div>
   )
@@ -228,7 +251,12 @@ function Diagnostico({ os, editavel, enviando, aoSalvar }: PropsDiagnostico) {
             rows={4}
             defaultValue={os.diagnostico ?? ''}
           />
-          <Campo rotulo="Previsão de entrega" id="previsaoEntrega" type="date" defaultValue={os.previsaoEntrega ?? ''} />
+          <Campo
+            rotulo="Previsão de entrega"
+            id="previsaoEntrega"
+            type="date"
+            defaultValue={os.previsaoEntrega ?? ''}
+          />
           <Botao variante="escuro" type="submit" disabled={enviando}>
             Salvar diagnóstico
           </Botao>
