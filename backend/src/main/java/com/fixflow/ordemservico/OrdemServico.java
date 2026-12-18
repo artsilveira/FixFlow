@@ -129,6 +129,12 @@ public class OrdemServico {
 		};
 	}
 
+	/** Recebe orçamento no diagnóstico, numa revisão durante o reparo ou depois de uma recusa. */
+	boolean aceitaOrcamento() {
+		return status == StatusOS.EM_DIAGNOSTICO || status == StatusOS.EM_REPARO
+				|| (status == StatusOS.AGUARDANDO_RETIRADA && resultado == ResultadoOS.RECUSADO);
+	}
+
 	/** Texto vazio apaga o diagnóstico, o que só é aceito antes de a OS depender dele. */
 	void registrarDiagnostico(String novoDiagnostico, LocalDate novaPrevisao) {
 		if (status.isFinal()) {
