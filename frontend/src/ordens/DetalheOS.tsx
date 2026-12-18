@@ -6,6 +6,7 @@ import { useSessao } from '../sessao'
 import { AreaDeTexto, Botao, Campo, MensagemDeErro } from '../ui'
 import { useEnvio } from '../useEnvio'
 import { EtiquetaDaOS } from './EtiquetaDaOS'
+import { SecaoOrcamento, type Executar } from './Orcamento'
 import {
   descreverStatus,
   formatarData,
@@ -37,11 +38,14 @@ export function DetalheOS() {
   }
 
   /** Envia a versão que a tela mostra; a resposta já traz a OS atualizada. */
-  function executar(sufixo: string, corpo: Record<string, unknown>, metodo: 'POST' | 'PUT' = 'POST') {
-    void acao.enviar(async () => {
+  const executar: Executar = async (sufixo, corpo, metodo = 'POST') => {
+    let aceita = false
+    await acao.enviar(async () => {
       setOs(await api<OrdemServico>(`${caminho}/${sufixo}`, { metodo, corpo: { ...corpo, versao: os!.versao } }))
       setCancelando(false)
+      aceita = true
     })
+    return aceita
   }
 
   function recarregar() {
@@ -110,21 +114,28 @@ export function DetalheOS() {
             os={os}
             editavel={COM_DIAGNOSTICO_EDITAVEL.includes(os.status)}
             enviando={acao.enviando}
-            aoSalvar={(corpo) => executar('diagnostico', corpo, 'PUT')}
+            aoSalvar={(corpo) => void executar('diagnostico', corpo, 'PUT')}
           />
+
+          <SecaoOrcamento os={os} enviando={acao.enviando} executar={executar} />
 
           <section aria-label="Ações" className="flex flex-wrap gap-3">
             {os.status === 'RECEBIDA' && (
-              <Botao disabled={acao.enviando} onClick={() => executar('iniciar-diagnostico', {})}>
+              <Botao disabled={acao.enviando} onClick={() => void executar('iniciar-diagnostico', {})}>
                 Iniciar diagnóstico
               </Botao>
             )}
-            {os.status === 'EM_DIAGNOSTICO' && (
+            {os.status === 'EM_REPARO' && (
+              <Botao disabled={acao.enviando} onClick={() => void executar('concluir-reparo', {})}>
+                Concluir reparo
+              </Botao>
+            )}
+            {(os.status === 'EM_DIAGNOSTICO' || os.status === 'EM_REPARO') && (
               <Botao
                 variante="escuro"
                 disabled={acao.enviando || !os.diagnostico}
                 title={os.diagnostico ? undefined : 'Registre o diagnóstico antes'}
-                onClick={() => executar('concluir-sem-conserto', {})}
+                onClick={() => void executar('concluir-sem-conserto', {})}
               >
                 Concluir sem conserto
               </Botao>
@@ -139,7 +150,7 @@ export function DetalheOS() {
           {cancelando && (
             <Cancelamento
               enviando={acao.enviando}
-              aoConfirmar={(motivo) => executar('cancelar', { motivo })}
+              aoConfirmar={(motivo) => void executar('cancelar', { motivo })}
               aoDesistir={() => setCancelando(false)}
             />
           )}

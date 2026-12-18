@@ -46,9 +46,7 @@ class OrcamentoService {
 	OsDetalhada salvarRascunho(UsuarioAutenticado usuario, long osId, int versao, String observacao,
 			List<ItemOrcamento> novosItens) {
 		OrdemServico os = ordens.travar(usuario, osId, versao);
-		if (!os.aceitaOrcamento()) {
-			throw new ResponseStatusException(CONFLICT, "Nesta etapa a OS não recebe orçamento");
-		}
+		exigirQueAceiteOrcamento(os);
 		Optional<Orcamento> existente = orcamentos.findByOrdemServicoIdAndStatus(os.getId(),
 				StatusOrcamento.RASCUNHO);
 		if (existente.isPresent() && semDiferenca(existente.get(), observacao, novosItens)) {
@@ -70,6 +68,7 @@ class OrcamentoService {
 	@Transactional
 	OsDetalhada enviar(UsuarioAutenticado usuario, long osId, int versao, String observacao) {
 		OrdemServico os = ordens.travar(usuario, osId, versao);
+		exigirQueAceiteOrcamento(os);
 		Orcamento rascunho = orcamentos.findByOrdemServicoIdAndStatus(os.getId(), StatusOrcamento.RASCUNHO)
 				.orElseThrow(() -> new ResponseStatusException(CONFLICT, "Não há rascunho de orçamento para enviar"));
 		if (itens.countByOrcamentoId(rascunho.getId()) == 0) {
@@ -111,6 +110,12 @@ class OrcamentoService {
 		prepararDecisao(os, orcamento, versao, canal);
 		orcamento.recusar(canal, usuario.id(), motivo);
 		return ordens.transicionar(usuario, os, StatusOS.AGUARDANDO_RETIRADA, ResultadoOS.RECUSADO, motivo);
+	}
+
+	private static void exigirQueAceiteOrcamento(OrdemServico os) {
+		if (!os.aceitaOrcamento()) {
+			throw new ResponseStatusException(CONFLICT, "Nesta etapa a OS não recebe orçamento");
+		}
 	}
 
 	private boolean semDiferenca(Orcamento rascunho, String observacao, List<ItemOrcamento> novosItens) {
