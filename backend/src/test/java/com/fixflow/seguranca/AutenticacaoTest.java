@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.Arrays;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,6 +38,8 @@ class AutenticacaoTest {
 	private static final String SENHA = "senha-forte-123";
 
 	private static final String TOKEN_CSRF = "token-csrf-de-teste";
+
+	private static final AtomicInteger proximoIp = new AtomicInteger();
 
 	@Autowired
 	MockMvc mvc;
@@ -90,9 +93,16 @@ class AutenticacaoTest {
 
 	@Test
 	void cadastroValidaOsCampos() throws Exception {
-		mvc.perform(post("/api/cadastro").with(tokenCsrf()).contentType(MediaType.APPLICATION_JSON)
+		mvc.perform(post("/api/cadastro").with(comoNavegador()).contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"nomeEmpresa": " ", "nomeDono": "Ana", "email": "nao-e-email", "senha": "curta"}"""))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void cadastroRecusaNomeFeitoSoDeEspacoUnicode() throws Exception {
+		mvc.perform(post("/api/cadastro").with(comoNavegador()).contentType(MediaType.APPLICATION_JSON)
+				.content(cadastroJson(emailNovo(), null).replace("Dona Teste", "\u2003")))
 				.andExpect(status().isBadRequest());
 	}
 
@@ -147,6 +157,54 @@ class AutenticacaoTest {
 	}
 
 	@Test
+	void requisicaoAnonimaNaoCriaSessao() throws Exception {
+		MvcResult resultado = mvc.perform(get("/api/qualquer-recurso"))
+				.andExpect(status().isUnauthorized()).andReturn();
+
+		assertThat(resultado.getRequest().getSession(false)).isNull();
+	}
+
+	@Test
+	void loginBloqueiaOEmailDepoisDeFalhasSeguidas() throws Exception {
+		String email = emailNovo();
+		cadastrar(email, null);
+		for (int i = 0; i < AutenticacaoService.FALHAS_DE_LOGIN_PERMITIDAS; i++) {
+			tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
+		}
+
+		// Bloqueado mesmo com a senha certa, enquanto a janela não vence.
+		tentarLogin(email, SENHA).andExpect(status().isTooManyRequests());
+
+		String outroEmail = emailNovo();
+		cadastrar(outroEmail, null);
+		tentarLogin(outroEmail, SENHA).andExpect(status().isOk());
+	}
+
+	@Test
+	void loginCertoZeraAsFalhas() throws Exception {
+		String email = emailNovo();
+		cadastrar(email, null);
+		for (int i = 0; i < AutenticacaoService.FALHAS_DE_LOGIN_PERMITIDAS - 1; i++) {
+			tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
+		}
+		tentarLogin(email, SENHA).andExpect(status().isOk());
+
+		tentarLogin(email, "senha-errada-1").andExpect(status().isUnauthorized());
+		tentarLogin(email, SENHA).andExpect(status().isOk());
+	}
+
+	@Test
+	void limitePorIpResponde429SoParaOIpQueExcedeu() throws Exception {
+		String ip = ipNovo();
+		for (int i = 0; i < LimitePorIpFilter.REQUISICOES_POR_MINUTO; i++) {
+			cadastroInvalidoDoIp(ip).andExpect(status().isBadRequest());
+		}
+
+		cadastroInvalidoDoIp(ip).andExpect(status().isTooManyRequests());
+		cadastroInvalidoDoIp(ipNovo()).andExpect(status().isBadRequest());
+	}
+
+	@Test
 	void loginTrocaOIdDaSessaoExistente() throws Exception {
 		String email = emailNovo();
 		cadastrar(email, null);
@@ -154,7 +212,7 @@ class AutenticacaoTest {
 		String idAnterior = sessaoAnterior.getId();
 
 		// Simula o navegador enviando o cookie da sessão existente.
-		mvc.perform(post("/api/auth/login").session(sessaoAnterior).with(tokenCsrf())
+		mvc.perform(post("/api/auth/login").session(sessaoAnterior).with(comoNavegador())
 				.with(request -> {
 					request.setRequestedSessionId(idAnterior);
 					return request;
@@ -230,7 +288,7 @@ class AutenticacaoTest {
 		cadastrar(email, null);
 		MockHttpSession sessao = login(email, SENHA);
 
-		mvc.perform(post("/api/auth/logout").session(sessao).with(tokenCsrf())).andExpect(status().isNoContent());
+		mvc.perform(post("/api/auth/logout").session(sessao).with(comoNavegador())).andExpect(status().isNoContent());
 
 		mvc.perform(get("/api/auth/eu").session(sessao)).andExpect(status().isUnauthorized());
 	}
@@ -283,12 +341,18 @@ class AutenticacaoTest {
 	// Apoio
 
 	/**
+	 * Requisição como a de um navegador com a SPA, cada uma vinda de um IP diferente.
+	 *
 	 * CSRF como a SPA faz: o mesmo valor no cookie XSRF-TOKEN e no cabeçalho
 	 * X-XSRF-TOKEN. Não usa o csrf() do spring-security-test porque ele troca o
 	 * repositório de tokens do filtro, e o cookie real deixaria de ser testado.
+	 *
+	 * O IP próprio evita que o limite por IP, que tem teste específico, some as
+	 * requisições de todos os testes.
 	 */
-	private static RequestPostProcessor tokenCsrf() {
+	private static RequestPostProcessor comoNavegador() {
 		return request -> {
+			request.setRemoteAddr(ipNovo());
 			Cookie[] atuais = request.getCookies() == null ? new Cookie[0] : request.getCookies();
 			Cookie[] cookies = Arrays.copyOf(atuais, atuais.length + 1);
 			cookies[atuais.length] = new Cookie("XSRF-TOKEN", TOKEN_CSRF);
@@ -298,13 +362,27 @@ class AutenticacaoTest {
 		};
 	}
 
+	private static String ipNovo() {
+		int n = proximoIp.incrementAndGet();
+		return "10.0." + (n / 250) + "." + (n % 250 + 1);
+	}
+
 	private static String emailNovo() {
 		return "usuario-" + UUID.randomUUID() + "@teste.com";
 	}
 
 	private ResultActions cadastrar(String email, String fuso) throws Exception {
-		return mvc.perform(post("/api/cadastro").with(tokenCsrf())
+		return mvc.perform(post("/api/cadastro").with(comoNavegador())
 				.contentType(MediaType.APPLICATION_JSON).content(cadastroJson(email, fuso)));
+	}
+
+	private ResultActions cadastroInvalidoDoIp(String ip) throws Exception {
+		return mvc.perform(post("/api/cadastro").with(comoNavegador())
+				.with(request -> {
+					request.setRemoteAddr(ip);
+					return request;
+				})
+				.contentType(MediaType.APPLICATION_JSON).content("{}"));
 	}
 
 	private static String cadastroJson(String email, String fuso) {
@@ -315,7 +393,7 @@ class AutenticacaoTest {
 	}
 
 	private ResultActions tentarLogin(String email, String senha) throws Exception {
-		return mvc.perform(post("/api/auth/login").with(tokenCsrf())
+		return mvc.perform(post("/api/auth/login").with(comoNavegador())
 				.contentType(MediaType.APPLICATION_JSON).content(loginJson(email, senha)));
 	}
 
@@ -330,7 +408,7 @@ class AutenticacaoTest {
 	}
 
 	private ResultActions trocarSenha(MockHttpSession sessao, String senhaAtual, String novaSenha) throws Exception {
-		return mvc.perform(post("/api/auth/senha").session(sessao).with(tokenCsrf())
+		return mvc.perform(post("/api/auth/senha").session(sessao).with(comoNavegador())
 				.contentType(MediaType.APPLICATION_JSON)
 				.content("""
 						{"senhaAtual": "%s", "novaSenha": "%s"}""".formatted(senhaAtual, novaSenha)));

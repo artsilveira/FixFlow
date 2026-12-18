@@ -1,8 +1,10 @@
 package com.fixflow.seguranca;
 
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.TOO_MANY_REQUESTS;
 import static org.springframework.http.HttpStatus.UNAUTHORIZED;
 
+import java.time.Duration;
 import java.util.Optional;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,6 +27,16 @@ class AutenticacaoService {
 	 */
 	private final String hashParaEmailInexistente;
 
+	/**
+	 * Falhas de login por e-mail. Atingido o limite, o e-mail fica bloqueado até a
+	 * janela vencer, mesmo com a senha certa: assim não dá para testar senhas sem fim.
+	 * O custo aceito é que alguém pode bloquear o login de outra pessoa por 15 minutos.
+	 */
+	static final int FALHAS_DE_LOGIN_PERMITIDAS = 5;
+
+	private final LimiteDeTentativas falhasDeLogin = new LimiteDeTentativas(FALHAS_DE_LOGIN_PERMITIDAS,
+			Duration.ofMinutes(15));
+
 	AutenticacaoService(UsuarioRepository usuarios, PasswordEncoder passwordEncoder) {
 		this.usuarios = usuarios;
 		this.passwordEncoder = passwordEncoder;
@@ -34,13 +46,20 @@ class AutenticacaoService {
 	/** E-mail inexistente, senha errada e usuário inativo recebem a mesma resposta. */
 	@Transactional(readOnly = true)
 	Usuario autenticar(String email, String senha) {
-		Optional<Usuario> usuario = usuarios.buscarPorEmail(Usuario.normalizarEmail(email));
+		String emailNormalizado = Usuario.normalizarEmail(email);
+		if (falhasDeLogin.atingido(emailNormalizado)) {
+			throw new ResponseStatusException(TOO_MANY_REQUESTS, "Muitas tentativas. Tente de novo em alguns minutos.");
+		}
+
+		Optional<Usuario> usuario = usuarios.buscarPorEmail(emailNormalizado);
 		String hash = usuario.map(Usuario::getSenhaHash).orElse(hashParaEmailInexistente);
 		boolean senhaConfere = passwordEncoder.matches(senha, hash);
 
 		if (usuario.isEmpty() || !senhaConfere || !usuario.get().isAtivo()) {
+			falhasDeLogin.registrar(emailNormalizado);
 			throw new ResponseStatusException(UNAUTHORIZED, "E-mail ou senha inválidos");
 		}
+		falhasDeLogin.esquecer(emailNormalizado);
 		return usuario.get();
 	}
 

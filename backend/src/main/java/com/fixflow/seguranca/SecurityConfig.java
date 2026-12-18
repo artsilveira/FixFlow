@@ -20,9 +20,11 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.CsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.savedrequest.NullRequestCache;
 
 import com.fixflow.usuario.UsuarioRepository;
 
@@ -45,6 +47,9 @@ class SecurityConfig {
 			throws Exception {
 		http
 				.securityContext(contexto -> contexto.securityContextRepository(securityContextRepository))
+				// O cache guarda a requisição na sessão para redirecionar depois de um login por
+				// formulário. Numa API JSON ele nunca é usado e criaria uma sessão a cada GET anônimo.
+				.requestCache(cache -> cache.requestCache(new NullRequestCache()))
 				.csrf(csrf -> csrf
 						.csrfTokenRepository(csrfTokenRepository)
 						.csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
@@ -58,6 +63,7 @@ class SecurityConfig {
 						.logoutUrl("/api/auth/logout")
 						.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
 				.addFilterAfter(new SessaoUsuarioFilter(usuarios), SecurityContextHolderFilter.class)
+				.addFilterBefore(new LimitePorIpFilter(), CsrfFilter.class)
 				.formLogin(AbstractHttpConfigurer::disable)
 				.httpBasic(AbstractHttpConfigurer::disable);
 		return http.build();

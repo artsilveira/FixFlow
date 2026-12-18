@@ -38,8 +38,8 @@ class CadastroEmpresaService {
 			throw new ResponseStatusException(CONFLICT, "E-mail já cadastrado");
 		}
 
-		Empresa empresa = empresas.save(new Empresa(request.nomeEmpresa().strip(), fuso));
-		return usuarios.save(Usuario.novoDono(empresa.getId(), request.nomeDono().strip(),
+		Empresa empresa = empresas.save(new Empresa(request.nomeEmpresa(), fuso));
+		return usuarios.save(Usuario.novoDono(empresa.getId(), request.nomeDono(),
 				request.email(), passwordEncoder.encode(request.senha())));
 	}
 

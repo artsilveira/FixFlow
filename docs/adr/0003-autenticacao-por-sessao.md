@@ -15,6 +15,11 @@ Uma SPA React conversa com a própria API, no mesmo domínio. Desativar um funci
 - `usuario.versao_sessao` é incrementada ao trocar a senha, ao ser redefinida pelo dono e ao desativar o usuário. Na troca da própria senha, a sessão atual recebe a nova versão e um novo id, e só ela continua válida.
 - Com `deve_trocar_senha`, só o endpoint de troca de senha é permitido.
 - Endpoints públicos (link do cliente, fase 2) se autenticam pelo token na URL, sem cookie, e ficam fora do CSRF.
+- A sessão expira após **2 horas sem uso**. Requisições anônimas não criam sessão: o cache de requisições do Spring Security, que só serve ao login por formulário, fica desligado.
+- **Limites de tentativas, em memória:**
+  - por e-mail, 5 falhas de login em 15 minutos bloqueiam aquele e-mail até a janela vencer, inclusive com a senha certa;
+  - por IP, 20 requisições por minuto somadas em login, cadastro e troca de senha, respondidas com 429 antes de qualquer cálculo de bcrypt.
+- **O cadastro informa quando o e-mail já existe** (409). É um risco aceito: escondê-lo exigiria confirmação por e-mail, que está fora do escopo. O limite por IP torna cara a varredura de e-mails em massa. O login continua sem revelar quais e-mails existem.
 
 ## Alternativas descartadas
 
@@ -27,3 +32,6 @@ Uma SPA React conversa com a própria API, no mesmo domínio. Desativar um funci
 - Uma consulta indexada a mais por requisição, irrelevante nesta escala.
 - Desativação, troca de senha e mudança de papel têm efeito na requisição seguinte.
 - Escalar para várias instâncias exigirá mover a sessão para um armazenamento compartilhado; o filtro continua igual.
+- Os limites de tentativas também são por instância e são zerados ao reiniciar. Com várias instâncias, a contagem iria para o banco ou para o proxy.
+- Alguém que conheça o e-mail de um usuário pode bloquear o login dele por 15 minutos. É o preço de impedir que senhas sejam testadas sem fim.
+- Atrás de um proxy reverso, o IP do cliente precisa vir dos cabeçalhos encaminhados (`server.forward-headers-strategy`). Sem isso, todos os clientes contam como um só IP.

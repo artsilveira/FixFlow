@@ -1,5 +1,6 @@
 package com.fixflow.empresa;
 
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -29,10 +30,17 @@ class CadastroEmpresaController {
 		return new CadastroEmpresaResponse(dono.getEmpresaId(), dono.getId());
 	}
 
-	/** Dois cadastros simultâneos com o mesmo e-mail: o índice único do banco recusa o segundo. */
+	/**
+	 * Dois cadastros simultâneos com o mesmo e-mail: o índice único do banco recusa o
+	 * segundo. Qualquer outra violação é um erro do sistema e segue como 500.
+	 */
 	@ExceptionHandler(DataIntegrityViolationException.class)
-	ProblemDetail emailDuplicadoConcorrente() {
-		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "E-mail já cadastrado");
+	ProblemDetail emailDuplicadoConcorrente(DataIntegrityViolationException erro) {
+		if (erro.getCause() instanceof ConstraintViolationException violacao
+				&& "usuario_email_uk".equals(violacao.getConstraintName())) {
+			return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "E-mail já cadastrado");
+		}
+		throw erro;
 	}
 
 	record CadastroEmpresaResponse(Long empresaId, Long usuarioId) {
