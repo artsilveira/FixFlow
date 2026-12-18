@@ -30,3 +30,8 @@
   font-stretch: 75%;
   line-height: 1.05;
 }
+
+@page {
+  size: A4;
+  margin: 15mm;
+}

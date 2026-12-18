@@ -7,6 +7,7 @@ import { Clientes } from './clientes/Clientes'
 import { DetalheCliente } from './clientes/DetalheCliente'
 import { NovoCliente } from './clientes/NovoCliente'
 import { Equipe } from './equipe/Equipe'
+import { ComprovanteOS } from './ordens/ComprovanteOS'
 import { DetalheOS } from './ordens/DetalheOS'
 import { NovaOS } from './ordens/NovaOS'
 import { Ordens } from './ordens/Ordens'
@@ -45,6 +46,14 @@ export function Rotas() {
         <Route path="senha" element={<TrocarSenha />} />
         <Route path="equipe" element={<Equipe />} />
       </Route>
+      <Route
+        path="/ordens/:id/comprovante"
+        element={
+          <Protegida>
+            <ComprovanteOS />
+          </Protegida>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

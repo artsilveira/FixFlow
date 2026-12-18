@@ -83,6 +83,12 @@ export function DetalheOS() {
               Garantia até {formatarData(os.garantiaAte)} ({os.garantiaDias} dias)
             </p>
           )}
+          <Link
+            to={`/ordens/${os.id}/comprovante`}
+            className="mt-2 inline-block text-[15px] font-semibold text-tapete hover:underline"
+          >
+            Imprimir comprovante
+          </Link>
         </div>
       </div>
 

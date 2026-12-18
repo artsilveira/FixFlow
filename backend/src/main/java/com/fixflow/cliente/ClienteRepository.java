@@ -14,10 +14,12 @@ interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
 	List<Cliente> findByEmpresaIdOrderByAtualizadoEmDesc(Long empresaId, Limit limite);
 
-	/** {@code padrao} já vem com os curingas escapados por {@code \}. */
+	/** {@code padrao} já vem com os curingas escapados por {@code \}. Ignora maiúsculas e acentos. */
 	@Query("""
 			select c from Cliente c
-			where c.empresaId = :empresaId and lower(c.nome) like lower(:padrao) escape '\\'
+			where c.empresaId = :empresaId
+				and cast(function('sem_acento', c.nome) as String)
+					like cast(function('sem_acento', :padrao) as String) escape '\\'
 			order by c.nome""")
 	List<Cliente> buscarPorNome(@Param("empresaId") Long empresaId, @Param("padrao") String padrao, Limit limite);
 

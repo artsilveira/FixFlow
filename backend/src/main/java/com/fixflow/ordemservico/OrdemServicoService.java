@@ -30,6 +30,8 @@ class OrdemServicoService {
 
 	static final int LIMITE_DA_FILA = 200;
 
+	static final int LIMITE_DA_BUSCA = 50;
+
 	private final OrdemServicoRepository ordens;
 	private final HistoricoOSRepository historico;
 	private final OrcamentoRepository orcamentos;
@@ -80,6 +82,22 @@ class OrdemServicoService {
 	@Transactional(readOnly = true)
 	List<OsNaFila> listarDoCliente(long empresaId, long clienteId) {
 		return ordens.listarDoCliente(empresaId, clienteId, Limit.of(LIMITE_DA_FILA));
+	}
+
+	/**
+	 * Um termo só com dígitos (e pontuação) é o número da OS, que na etiqueta aparece como 0007,
+	 * ou parte do telefone, a partir de quatro dígitos. Qualquer termo também é procurado no nome do
+	 * cliente, no aparelho e no número de série.
+	 */
+	@Transactional(readOnly = true)
+	List<OsNaFila> buscar(long empresaId, String termo) {
+		String texto = termo.strip();
+		String digitos = texto.replaceAll("\\D", "");
+		boolean soDigitos = !digitos.isEmpty() && texto.chars().noneMatch(Character::isLetter);
+		long numero = soDigitos && digitos.length() <= 12 ? Long.parseLong(digitos) : -1;
+		String telefone = soDigitos && digitos.length() >= 4 ? "%" + digitos + "%" : "";
+		String padrao = "%" + escaparCuringas(texto) + "%";
+		return ordens.buscar(empresaId, numero, telefone, padrao, Limit.of(LIMITE_DA_BUSCA));
 	}
 
 	@Transactional(readOnly = true)
@@ -214,6 +232,10 @@ class OrdemServicoService {
 
 	private static ResponseStatusException naoEncontrada() {
 		return new ResponseStatusException(NOT_FOUND, "OS não encontrada");
+	}
+
+	private static String escaparCuringas(String texto) {
+		return texto.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 	}
 
 	record OsDetalhada(OrdemServico os, AparelhoDaOS aparelho, List<ItemHistorico> historico,

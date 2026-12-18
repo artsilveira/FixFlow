@@ -2,6 +2,7 @@ package com.fixflow.cliente;
 
 import static com.fixflow.ApiDeTeste.comoNavegador;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -63,7 +64,8 @@ class ClientesTest {
 		criarCliente(donoA, cliente("João Pereira", "11955554444"));
 		criarCliente(donoB, cliente("Maria de Outra Loja", "11988887777"));
 
-		buscar(donoA, "mari").andExpect(jsonPath("$[*].nome", contains("Maria Souza")));
+		buscar(donoA, "mari").andExpect(jsonPath("$[*].nome", containsInAnyOrder("Maria Souza", "Mário Lima")));
+		buscar(donoA, "JOAO").andExpect(jsonPath("$[*].nome", contains("João Pereira")));
 		buscar(donoA, "8888-7").andExpect(jsonPath("$[*].nome", contains("Maria Souza")));
 		buscar(donoA, "(11) 9").andExpect(jsonPath("$[*].nome", contains("João Pereira", "Maria Souza")));
 		buscar(donoA, "").andExpect(jsonPath("$[*].nome", contains("João Pereira", "Mário Lima", "Maria Souza")));

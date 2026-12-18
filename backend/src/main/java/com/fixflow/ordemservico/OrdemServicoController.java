@@ -36,10 +36,13 @@ class OrdemServicoController {
 		this.service = service;
 	}
 
-	/** Sem cliente, a fila das OS abertas; com cliente, todas as OS dele. */
+	/** Sem parâmetros, a fila das OS abertas; com cliente, todas as OS dele; com busca, as que casam com o termo. */
 	@GetMapping
 	List<OsNaFila> listar(@AuthenticationPrincipal UsuarioAutenticado usuario,
-			@RequestParam(required = false) Long clienteId) {
+			@RequestParam(required = false) Long clienteId, @RequestParam(required = false) String busca) {
+		if (busca != null && !busca.isBlank()) {
+			return service.buscar(usuario.empresaId(), busca);
+		}
 		return clienteId == null ? service.listarAbertas(usuario.empresaId())
 				: service.listarDoCliente(usuario.empresaId(), clienteId);
 	}

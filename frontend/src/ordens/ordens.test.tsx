@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { ProvedorSessao } from '../sessao'
 import { servidorFalso } from '../testes/servidorFalso'
+import { ComprovanteOS } from './ComprovanteOS'
 import { DetalheOS } from './DetalheOS'
 import { NovaOS } from './NovaOS'
 import { Ordens } from './Ordens'
@@ -77,6 +78,7 @@ function abrir(caminho: string) {
           <Route path="/ordens" element={<Ordens />} />
           <Route path="/ordens/nova" element={<NovaOS />} />
           <Route path="/ordens/:id" element={<DetalheOS />} />
+          <Route path="/ordens/:id/comprovante" element={<ComprovanteOS />} />
         </Routes>
       </ProvedorSessao>
     </MemoryRouter>,
@@ -109,8 +111,62 @@ describe('ordens de serviço', () => {
     abrir('/ordens')
 
     expect(await screen.findByRole('link', { name: '0007' })).toHaveAttribute('href', '/ordens/10')
-    expect(screen.getByText('Em diagnóstico')).toBeInTheDocument()
+    expect(screen.getByRole('cell', { name: 'Em diagnóstico' })).toBeInTheDocument()
     expect(screen.getByText('20/12/2026')).toBeInTheDocument()
+  })
+
+  it('filtra a fila pela etapa e marca as atrasadas', async () => {
+    const naFila = (id: number, status: string, previsaoEntrega: string | null) => ({
+      id,
+      numero: id,
+      status,
+      resultado: null,
+      marca: 'Apple',
+      modelo: `iPhone ${id}`,
+      clienteNome: 'Maria Souza',
+      criadoEm: '2026-12-18T13:00:00Z',
+      previsaoEntrega,
+    })
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/ordens': { corpo: [naFila(3, 'EM_REPARO', '2020-01-10'), naFila(2, 'RECEBIDA', null)] },
+    })
+    abrir('/ordens')
+
+    expect(await screen.findByText('Atrasada')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Recebida/ }))
+
+    expect(screen.getByRole('button', { name: /Recebida/ })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('link', { name: '0002' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: '0003' })).not.toBeInTheDocument()
+  })
+
+  it('busca em todas as OS, inclusive as entregues', async () => {
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/ordens': { corpo: [] },
+      'GET /api/ordens?busca=joao': {
+        corpo: [
+          {
+            id: 9,
+            numero: 9,
+            status: 'ENTREGUE',
+            resultado: 'REPARADO',
+            marca: 'Samsung',
+            modelo: 'S21',
+            clienteNome: 'João',
+            criadoEm: '2026-11-01T13:00:00Z',
+            previsaoEntrega: null,
+          },
+        ],
+      },
+    })
+    abrir('/ordens')
+
+    await userEvent.type(await screen.findByLabelText('Buscar OS'), 'joao')
+
+    expect(await screen.findByRole('link', { name: '0009' })).toBeInTheDocument()
+    expect(screen.getByText('Entregue, reparado')).toBeInTheDocument()
   })
 
   it('abre a OS do aparelho escolhido e vai para ela', async () => {
@@ -317,5 +373,31 @@ describe('ordens de serviço', () => {
 
     expect(await screen.findByRole('heading', { name: 'OS 0008' })).toBeInTheDocument()
     expect(corpoEnviado(fetch, 'POST')).toMatchObject({ equipamentoId: 3, osGarantiaDeId: 10 })
+  })
+
+  it('o comprovante traz a loja, a entrada, o orçamento aprovado e a garantia', async () => {
+    servidorFalso({
+      'GET /api/auth/eu': { corpo: DONO },
+      'GET /api/empresa': { corpo: { nome: 'Central do Celular', fusoHorario: 'America/Sao_Paulo' } },
+      'GET /api/ordens/10': {
+        corpo: {
+          ...EM_DIAGNOSTICO,
+          status: 'ENTREGUE',
+          resultado: 'REPARADO',
+          entregueEm: '2026-12-18T16:00:00Z',
+          garantiaDias: 90,
+          garantiaAte: '2027-03-18',
+          orcamentos: [{ ...VERSAO_1, status: 'APROVADO', decididoEm: '2026-12-18T15:00:00Z', canalDecisao: 'BALCAO' }],
+        },
+      },
+    })
+    abrir('/ordens/10/comprovante')
+
+    expect(await screen.findByText('0007')).toBeInTheDocument()
+    expect(screen.getAllByText('Central do Celular')).toHaveLength(2)
+    expect(screen.getByText('Tela trincada')).toBeInTheDocument()
+    expect(screen.getByText('R$ 530,50')).toBeInTheDocument()
+    expect(screen.getByText('18/03/2027')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Imprimir' })).toBeInTheDocument()
   })
 })
