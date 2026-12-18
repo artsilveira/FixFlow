@@ -27,11 +27,7 @@ import com.fixflow.TesteIntegracao;
 
 import jakarta.servlet.http.Cookie;
 
-/**
- * Cadastro, login, sessão e troca de senha, de ponta a ponta: HTTP, Spring
- * Security e PostgreSQL reais. Cada teste usa um e-mail novo, então os dados de
- * um teste não interferem nos outros.
- */
+/** Cada teste usa e-mail e IP próprios, sem transação desfeita, para exercitar o fluxo HTTP real. */
 @TesteIntegracao
 class AutenticacaoTest {
 
@@ -46,8 +42,6 @@ class AutenticacaoTest {
 
 	@Autowired
 	JdbcTemplate jdbc;
-
-	// Cadastro
 
 	@Test
 	void cadastroCriaEmpresaEDonoComEmailNormalizadoESenhaComHash() throws Exception {
@@ -112,8 +106,6 @@ class AutenticacaoTest {
 				.content(cadastroJson(emailNovo(), null)))
 				.andExpect(status().isForbidden());
 	}
-
-	// Login e sessão
 
 	@Test
 	void loginAbreSessaoQueIdentificaOUsuario() throws Exception {
@@ -293,8 +285,6 @@ class AutenticacaoTest {
 		mvc.perform(get("/api/auth/eu").session(sessao)).andExpect(status().isUnauthorized());
 	}
 
-	// Troca de senha
-
 	@Test
 	void trocaDeSenhaMantemASessaoAtualEDerrubaAsOutras() throws Exception {
 		String email = emailNovo();
@@ -338,17 +328,9 @@ class AutenticacaoTest {
 		mvc.perform(get("/api/qualquer-recurso").session(sessao)).andExpect(status().isNotFound());
 	}
 
-	// Apoio
-
 	/**
-	 * Requisição como a de um navegador com a SPA, cada uma vinda de um IP diferente.
-	 *
-	 * CSRF como a SPA faz: o mesmo valor no cookie XSRF-TOKEN e no cabeçalho
-	 * X-XSRF-TOKEN. Não usa o csrf() do spring-security-test porque ele troca o
-	 * repositório de tokens do filtro, e o cookie real deixaria de ser testado.
-	 *
-	 * O IP próprio evita que o limite por IP, que tem teste específico, some as
-	 * requisições de todos os testes.
+	 * CSRF por cookie e cabeçalho, como a SPA faz. O csrf() do spring-security-test
+	 * substituiria o repositório de tokens e deixaria o cookie real sem teste.
 	 */
 	private static RequestPostProcessor comoNavegador() {
 		return request -> {

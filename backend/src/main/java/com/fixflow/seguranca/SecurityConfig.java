@@ -31,12 +31,8 @@ import com.fixflow.usuario.UsuarioRepository;
 import jakarta.servlet.DispatcherType;
 
 /**
- * Autenticação por sessão com cookie (ADR 0003).
- *
- * CSRF: o token vai no cookie XSRF-TOKEN, legível pelo JavaScript da SPA, que o
- * devolve no cabeçalho X-XSRF-TOKEN em toda requisição que altera dados. Outro
- * site consegue fazer o navegador enviar o cookie de sessão, mas não consegue ler
- * o XSRF-TOKEN para montar o cabeçalho.
+ * Sessão com cookie (ADR 0003). O token CSRF vai no cookie XSRF-TOKEN e volta no
+ * cabeçalho X-XSRF-TOKEN: outro site não consegue ler o cookie para montar o cabeçalho.
  */
 @Configuration
 class SecurityConfig {
@@ -47,8 +43,7 @@ class SecurityConfig {
 			throws Exception {
 		http
 				.securityContext(contexto -> contexto.securityContextRepository(securityContextRepository))
-				// O cache guarda a requisição na sessão para redirecionar depois de um login por
-				// formulário. Numa API JSON ele nunca é usado e criaria uma sessão a cada GET anônimo.
+				// Só serve ao login por formulário e criaria uma sessão a cada GET anônimo.
 				.requestCache(cache -> cache.requestCache(new NullRequestCache()))
 				.csrf(csrf -> csrf
 						.csrfTokenRepository(csrfTokenRepository)
@@ -81,10 +76,7 @@ class SecurityConfig {
 		return repositorio;
 	}
 
-	/**
-	 * Executada no login e na troca de senha: troca o id da sessão (impede que
-	 * alguém fixe um id conhecido antes do login) e gera um novo token CSRF.
-	 */
+	/** Novo id de sessão (contra fixação de sessão) e novo token CSRF no login e na troca de senha. */
 	@Bean
 	SessionAuthenticationStrategy sessionAuthenticationStrategy(CsrfTokenRepository csrfTokenRepository) {
 		CsrfAuthenticationStrategy novoTokenCsrf = new CsrfAuthenticationStrategy(csrfTokenRepository);

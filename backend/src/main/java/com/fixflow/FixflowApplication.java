@@ -4,10 +4,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 
-/**
- * O usuário em memória que o Spring Boot cria por padrão (com senha gerada no log)
- * fica desligado: a autenticação é própria, contra a tabela usuario.
- */
+/** Sem o usuário em memória padrão do Spring Boot: o login usa a tabela usuario. */
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class FixflowApplication {
 

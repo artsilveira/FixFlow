@@ -24,7 +24,6 @@ class CadastroEmpresaService {
 		this.passwordEncoder = passwordEncoder;
 	}
 
-	/** Cria a empresa e o dono numa única transação: ou os dois existem, ou nenhum. */
 	@Transactional
 	Usuario cadastrar(CadastroEmpresaRequest request) {
 		String fuso = request.fusoHorario() == null ? FusoHorario.PADRAO : request.fusoHorario();
@@ -32,8 +31,7 @@ class CadastroEmpresaService {
 			throw new ResponseStatusException(BAD_REQUEST,
 					"Fuso horário inválido: use uma zona regional IANA, como America/Sao_Paulo");
 		}
-		// A verificação prévia dá uma mensagem clara; o índice único no banco
-		// continua garantindo a regra se dois cadastros chegarem ao mesmo tempo.
+		// O índice único no banco cobre dois cadastros simultâneos.
 		if (usuarios.buscarPorEmail(request.email()).isPresent()) {
 			throw new ResponseStatusException(CONFLICT, "E-mail já cadastrado");
 		}

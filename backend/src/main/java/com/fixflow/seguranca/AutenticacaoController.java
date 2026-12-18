@@ -75,7 +75,6 @@ class AutenticacaoController {
 		iniciarSessao(atualizado, request, response);
 	}
 
-	/** Grava na sessão o id do usuário e a versão de sessão atual dele. */
 	private void iniciarSessao(Usuario usuario, HttpServletRequest request, HttpServletResponse response) {
 		Authentication autenticacao = UsernamePasswordAuthenticationToken.authenticated(
 				new SessaoUsuario(usuario.getId(), usuario.getVersaoSessao()), null, List.of());
@@ -86,8 +85,7 @@ class AutenticacaoController {
 		contextHolder.setContext(contexto);
 		securityContextRepository.saveContext(contexto, request, response);
 
-		// O novo token CSRF só é gravado no cookie quando é lido. Lendo aqui,
-		// ele já vai na resposta e a SPA pode fazer o próximo POST.
+		// O token CSRF novo só vai para o cookie quando é lido.
 		CsrfToken novoToken = (CsrfToken) request.getAttribute(CsrfToken.class.getName());
 		if (novoToken != null) {
 			novoToken.getToken();

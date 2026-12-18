@@ -30,10 +30,7 @@ class CadastroEmpresaController {
 		return new CadastroEmpresaResponse(dono.getEmpresaId(), dono.getId());
 	}
 
-	/**
-	 * Dois cadastros simultâneos com o mesmo e-mail: o índice único do banco recusa o
-	 * segundo. Qualquer outra violação é um erro do sistema e segue como 500.
-	 */
+	/** Cadastros simultâneos com o mesmo e-mail passam pela verificação prévia e param no índice único. */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	ProblemDetail emailDuplicadoConcorrente(DataIntegrityViolationException erro) {
 		if (erro.getCause() instanceof ConstraintViolationException violacao

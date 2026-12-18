@@ -4,15 +4,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Conta eventos por chave (um e-mail, um IP) em janelas fixas de tempo.
- *
- * Fica em memória, o que basta para uma instância da aplicação (ADR 0003). Com
- * várias instâncias, a contagem teria de ir para um armazenamento compartilhado.
- */
+/** Contagem por chave em janelas fixas, em memória: vale para uma instância (ADR 0003). */
 class LimiteDeTentativas {
 
-	/** Acima disso, as contagens vencidas são descartadas, para o mapa não crescer sem limite. */
 	private static final int CHAVES_ANTES_DE_LIMPAR = 10_000;
 
 	private final int maximo;

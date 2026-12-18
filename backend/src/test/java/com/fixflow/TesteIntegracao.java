@@ -9,11 +9,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 
-/**
- * Configuração única dos testes de integração. Como todas as classes usam a
- * mesma configuração, o Spring reaproveita um só contexto e, com ele, um só
- * container PostgreSQL para a suíte inteira.
- */
+/** Configuração idêntica em todas as classes: um só contexto Spring e um só container. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest

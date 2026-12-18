@@ -10,11 +10,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
-/**
- * Pessoa que usa o sistema dentro de uma empresa.
- * A senha e a versão da sessão mudam só por {@link UsuarioRepository#trocarSenha},
- * um UPDATE relativo no banco (ver ADR 0003).
- */
+/** Senha e versão da sessão mudam só por {@link UsuarioRepository#trocarSenha}. */
 @Entity
 public class Usuario {
 
@@ -56,7 +52,6 @@ public class Usuario {
 		return usuario;
 	}
 
-	/** E-mails são guardados e comparados sem espaços nas pontas e em minúsculas. */
 	public static String normalizarEmail(String email) {
 		return email.strip().toLowerCase(Locale.ROOT);
 	}

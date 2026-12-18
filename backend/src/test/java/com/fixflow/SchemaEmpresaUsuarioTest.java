@@ -12,12 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Garantias que o próprio PostgreSQL dá às tabelas empresa e usuario.
- * Os inserts são feitos direto via JDBC, sem passar pela aplicação, para provar
- * que a regra vale mesmo se o código Java tiver um bug.
- * Cada teste roda numa transação desfeita ao final.
- */
+/** Inserts direto via JDBC, sem a aplicação, para provar que as regras valem no próprio banco. */
 @TesteIntegracao
 @Transactional
 class SchemaEmpresaUsuarioTest {
@@ -94,7 +89,6 @@ class SchemaEmpresaUsuarioTest {
 				""", Long.class, empresaId, email, papel);
 	}
 
-	/** Confere que o banco recusou a operação pela restrição esperada, e não por outra. */
 	private void assertViolacao(ThrowingCallable operacao, String... trechosDaMensagem) {
 		assertThatThrownBy(operacao)
 				.isInstanceOf(DataIntegrityViolationException.class)

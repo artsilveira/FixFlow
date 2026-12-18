@@ -14,8 +14,6 @@
 	<name>fixflow</name>
 	<description>Gestão de ordens de serviço para assistências técnicas</description>
 	<properties>
-		<!-- Alvo do projeto: o Spring Boot repassa este valor à opção "release" do compilador.
-		     Compilar com um JDK mais novo continua restrito à linguagem e às APIs do Java 25. -->
 		<java.version>25</java.version>
 	</properties>
 	<dependencies>

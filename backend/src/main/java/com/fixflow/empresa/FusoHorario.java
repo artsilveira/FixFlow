@@ -4,9 +4,8 @@ import java.time.ZoneId;
 import java.util.Set;
 
 /**
- * Regras do fuso horário da empresa. O fuso define as datas locais da loja,
- * como o fim da garantia, e por isso precisa ser uma zona regional: um offset
- * fixo (-03:00, Etc/GMT+3) não acompanha mudanças de horário da região.
+ * O fuso define datas locais da loja, como o fim da garantia, por isso precisa ser
+ * uma zona regional: um offset fixo (-03:00, Etc/GMT+3) não acompanha mudanças de horário.
  */
 final class FusoHorario {
 
@@ -20,10 +19,6 @@ final class FusoHorario {
 	private FusoHorario() {
 	}
 
-	/**
-	 * Aceita apenas identificadores no formato Área/Local, escritos exatamente
-	 * como na lista de zonas suportadas pelo Java (por exemplo America/Sao_Paulo).
-	 */
 	static boolean ehValido(String fuso) {
 		if (fuso == null || !ZoneId.getAvailableZoneIds().contains(fuso)) {
 			return false;

@@ -6,11 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 
-/**
- * A assistência técnica: o tenant ao qual todos os dados pertencem.
- * Só as colunas usadas pela aplicação são mapeadas; as demais usam os
- * valores padrão do banco (docs/modelagem.md).
- */
 @Entity
 public class Empresa {
 
@@ -20,7 +15,6 @@ public class Empresa {
 
 	private String nome;
 
-	/** Zona regional IANA, definida no cadastro e não editável. */
 	@Column(updatable = false)
 	private String fusoHorario;
 

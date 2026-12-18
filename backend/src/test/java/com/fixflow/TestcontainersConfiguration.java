@@ -6,11 +6,7 @@ import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/**
- * PostgreSQL real para os testes de integração. Os testes que importam esta
- * configuração compartilham o mesmo contexto Spring e, por isso, o mesmo container.
- * A versão é a mesma do compose.yaml.
- */
+/** Mesma versão do compose.yaml. */
 @TestConfiguration(proxyBeanMethods = false)
 class TestcontainersConfiguration {
 

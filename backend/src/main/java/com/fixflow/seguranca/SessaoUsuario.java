@@ -2,10 +2,6 @@ package com.fixflow.seguranca;
 
 import java.io.Serializable;
 
-/**
- * O que fica guardado na sessão HTTP: só o id do usuário e a versão da sessão
- * no momento do login. Papel, empresa e situação são recarregados do banco a
- * cada requisição por {@link SessaoUsuarioFilter}.
- */
+/** Papel, empresa e situação não ficam na sessão: {@link SessaoUsuarioFilter} os recarrega a cada requisição. */
 record SessaoUsuario(long usuarioId, int versaoSessao) implements Serializable {
 }

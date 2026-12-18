@@ -5,13 +5,9 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
 /**
- * Cadastro de uma nova assistência com o seu dono.
- * {@code fusoHorario} é opcional e, se ausente, assume America/Sao_Paulo.
  * A senha tem no máximo 64 caracteres porque o bcrypt considera só os primeiros 72 bytes.
- *
- * Nomes e e-mail chegam sem espaços nas pontas antes da validação. O {@code strip()}
- * remove também espaços Unicode, como U+2003, que o {@code @NotBlank} sozinho não
- * reconhece: um nome feito só deles passava na validação e quebrava o CHECK do banco.
+ * O {@code strip()} roda antes da validação porque o {@code @NotBlank} não trata
+ * espaços Unicode (como U+2003) como brancos.
  */
 record CadastroEmpresaRequest(
 		@NotBlank @Size(max = 120) String nomeEmpresa,

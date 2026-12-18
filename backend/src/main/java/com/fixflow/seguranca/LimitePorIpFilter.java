@@ -14,12 +14,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Limita por IP os endpoints que qualquer pessoa pode chamar e que calculam
- * bcrypt: login, cadastro e troca de senha. Responde 429 antes de qualquer
- * trabalho caro.
- *
- * Usa o IP de quem conectou. Atrás de um proxy reverso, é preciso configurar
- * os cabeçalhos encaminhados, senão todos os clientes contam como um só IP.
+ * Limita por IP os endpoints que calculam bcrypt, antes desse cálculo.
+ * Atrás de um proxy reverso, o IP real depende de server.forward-headers-strategy.
  */
 class LimitePorIpFilter extends OncePerRequestFilter {
 

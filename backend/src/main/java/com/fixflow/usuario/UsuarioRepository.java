@@ -12,11 +12,7 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 	@Query("select u from Usuario u where lower(u.email) = lower(:email)")
 	Optional<Usuario> buscarPorEmail(String email);
 
-	/**
-	 * Troca a senha, encerra a obrigação de trocá-la e invalida as sessões abertas.
-	 * O incremento é relativo (versao_sessao + 1) e atômico no banco: duas
-	 * atualizações simultâneas nunca resultam na mesma versão.
-	 */
+	/** Incremento relativo: duas trocas simultâneas nunca resultam na mesma versão. */
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query("""
 			update Usuario u

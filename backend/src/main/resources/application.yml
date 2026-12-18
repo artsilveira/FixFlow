@@ -10,33 +10,25 @@ spring:
     password: ${DB_PASSWORD:fixflow}
 
   jpa:
-    # Sem conexão aberta durante a renderização da resposta: todo acesso
-    # ao banco acontece dentro dos services, na transação do caso de uso.
     open-in-view: false
     hibernate:
-      # O schema pertence ao Flyway. O Hibernate só confere o mapeamento.
+      # O schema é do Flyway.
       ddl-auto: validate
     properties:
       hibernate:
         jdbc:
-          # Instantes trafegam em UTC, independentemente do fuso da máquina.
           time_zone: UTC
 
   mvc:
-    # Erros da API no formato padrão RFC 9457 (application/problem+json).
     problemdetails:
       enabled: true
 
 server:
   servlet:
     session:
-      # Sessão encerrada após 2 horas sem uso. O padrão do Tomcat (30 minutos)
-      # deslogaria a equipe no meio do expediente; mais que isso mantém sessões
-      # esquecidas vivas na memória.
       timeout: 2h
       cookie:
-        # Inacessível ao JavaScript, enviado só por HTTPS (localhost é tratado
-        # como seguro pelos navegadores) e não enviado em requisições de outros sites.
+        # Navegadores tratam localhost como seguro, então secure funciona no desenvolvimento.
         http-only: true
         secure: true
         same-site: lax

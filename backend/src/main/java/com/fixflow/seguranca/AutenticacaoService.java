@@ -21,17 +21,10 @@ class AutenticacaoService {
 	private final UsuarioRepository usuarios;
 	private final PasswordEncoder passwordEncoder;
 
-	/**
-	 * Hash comparado quando o e-mail não existe, para que a resposta demore o
-	 * mesmo que uma senha errada e não revele quais e-mails estão cadastrados.
-	 */
+	/** Comparado quando o e-mail não existe, para o tempo de resposta não revelar quais e-mails existem. */
 	private final String hashParaEmailInexistente;
 
-	/**
-	 * Falhas de login por e-mail. Atingido o limite, o e-mail fica bloqueado até a
-	 * janela vencer, mesmo com a senha certa: assim não dá para testar senhas sem fim.
-	 * O custo aceito é que alguém pode bloquear o login de outra pessoa por 15 minutos.
-	 */
+	/** Atingido o limite, o login do e-mail fica bloqueado até a janela vencer, mesmo com a senha certa. */
 	static final int FALHAS_DE_LOGIN_PERMITIDAS = 5;
 
 	private final LimiteDeTentativas falhasDeLogin = new LimiteDeTentativas(FALHAS_DE_LOGIN_PERMITIDAS,
@@ -63,7 +56,6 @@ class AutenticacaoService {
 		return usuario.get();
 	}
 
-	/** Troca a senha e invalida as outras sessões. Devolve o usuário já com a nova versão da sessão. */
 	@Transactional
 	Usuario trocarSenha(long usuarioId, String senhaAtual, String novaSenha) {
 		Usuario usuario = usuarios.findById(usuarioId).orElseThrow();

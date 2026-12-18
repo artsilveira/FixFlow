@@ -24,18 +24,13 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 /**
- * Valida a sessão a cada requisição (ADR 0003): recarrega o usuário do banco e
- * encerra a sessão se ele foi desativado ou se a versão da sessão mudou (senha
- * trocada ou redefinida). Para a sessão válida, troca o principal guardado na
- * sessão por um {@link UsuarioAutenticado} com papel e empresa atuais. Essa troca
- * vale só para esta requisição: o que está salvo na sessão não muda.
+ * Recarrega o usuário a cada requisição e encerra a sessão se ele foi desativado ou
+ * se a versão da sessão mudou (ADR 0003).
  *
- * Não é um bean do Spring de propósito: se fosse, o Spring Boot também o
- * registraria como filtro comum, e ele rodaria duas vezes.
+ * Não é bean: o Spring Boot o registraria também como filtro comum, e ele rodaria duas vezes.
  */
 class SessaoUsuarioFilter extends OncePerRequestFilter {
 
-	/** Únicas requisições permitidas enquanto o usuário precisa trocar a senha. */
 	private static final Set<String> PERMITIDAS_COM_TROCA_PENDENTE = Set.of(
 			"POST /api/auth/senha",
 			"GET /api/auth/eu",
@@ -60,8 +55,7 @@ class SessaoUsuarioFilter extends OncePerRequestFilter {
 		Optional<Usuario> encontrado = usuarios.findById(sessao.usuarioId());
 		if (encontrado.isEmpty() || !encontrado.get().isAtivo()
 				|| encontrado.get().getVersaoSessao() != sessao.versaoSessao()) {
-			// Segue como anônimo: endpoints protegidos respondem 401, e o login
-			// continua funcionando mesmo que o navegador ainda envie o cookie antigo.
+			// Segue como anônimo para o login funcionar mesmo com o cookie antigo.
 			encerrarSessao(request);
 			chain.doFilter(request, response);
 			return;

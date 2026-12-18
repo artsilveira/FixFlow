@@ -3,11 +3,7 @@ package com.fixflow.seguranca;
 import com.fixflow.usuario.Papel;
 import com.fixflow.usuario.Usuario;
 
-/**
- * O usuário da requisição atual, montado com os dados recém-lidos do banco.
- * É a única fonte de {@code empresaId} para as consultas (ADR 0002).
- * Nos controllers: {@code @AuthenticationPrincipal UsuarioAutenticado usuario}.
- */
+/** Única fonte de {@code empresaId} para as consultas (ADR 0002). */
 public record UsuarioAutenticado(long id, long empresaId, String nome, String email, Papel papel,
 		boolean deveTrocarSenha) {
 
