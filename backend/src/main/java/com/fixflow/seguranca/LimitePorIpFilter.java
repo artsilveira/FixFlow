@@ -8,6 +8,7 @@ import java.util.function.Predicate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -37,13 +38,18 @@ class LimitePorIpFilter extends OncePerRequestFilter {
 	/** Os endpoints que calculam bcrypt, limitados antes desse cálculo. */
 	static LimitePorIpFilter contraForcaBruta() {
 		return new LimitePorIpFilter(REQUISICOES_POR_MINUTO,
-				request -> "POST".equals(request.getMethod()) && CALCULAM_BCRYPT.contains(request.getRequestURI()));
+				request -> "POST".equals(request.getMethod()) && CALCULAM_BCRYPT.contains(caminho(request)));
 	}
 
 	/** Os endpoints abertos pelo link do cliente, sem login. */
 	static LimitePorIpFilter paginasPublicas() {
 		return new LimitePorIpFilter(CONSULTAS_PUBLICAS_POR_MINUTO,
-				request -> request.getRequestURI().startsWith("/api/publico/"));
+				request -> caminho(request).startsWith("/api/publico/"));
+	}
+
+	/** Caminho já decodificado, como o roteamento o vê: /api/%70ublico também é /api/publico. */
+	private static String caminho(HttpServletRequest request) {
+		return UrlPathHelper.defaultInstance.getPathWithinApplication(request);
 	}
 
 	@Override

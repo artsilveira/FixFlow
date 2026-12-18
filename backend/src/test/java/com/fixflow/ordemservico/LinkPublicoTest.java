@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
@@ -172,6 +173,17 @@ class LinkPublicoTest {
 		}
 		consultarDe("10.9.9.9", "qualquer").andExpect(status().isTooManyRequests());
 		consultarDe("10.9.9.8", "qualquer").andExpect(status().isNotFound());
+	}
+
+	@Test
+	void caminhoCodificadoTambemContaNoLimite() throws Exception {
+		for (int i = 0; i < 60; i++) {
+			consultarDe("10.9.9.7", "qualquer").andExpect(status().isNotFound());
+		}
+		mvc.perform(get(URI.create("/api/%70ublico/os/qualquer")).with(request -> {
+			request.setRemoteAddr("10.9.9.7");
+			return request;
+		})).andExpect(status().isTooManyRequests());
 	}
 
 	private String gerar(long os, int versao) throws Exception {

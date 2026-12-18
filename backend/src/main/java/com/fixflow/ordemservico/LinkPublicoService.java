@@ -62,9 +62,7 @@ class LinkPublicoService {
 		}
 		Instant agora = Instant.now();
 		acessos.revogarDaOs(os.getId(), agora);
-		byte[] bytes = new byte[BYTES_DO_TOKEN];
-		ALEATORIO.nextBytes(bytes);
-		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+		String token = novoToken();
 		acessos.save(AcessoPublico.novo(os, sha256(token), agora, agora.plus(VALIDADE), usuario.id()));
 		entityManager.lock(os, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
 		return new LinkGerado(token, ordens.concluir(usuario, os));
@@ -100,6 +98,12 @@ class LinkPublicoService {
 				.orElse(null);
 		return new PaginaDeAcompanhamento(loja, os.getNumero(), detalhe.aparelho().marca(),
 				detalhe.aparelho().modelo(), os.getStatus(), os.getResultado(), os.getPrevisaoEntrega(), orcamento);
+	}
+
+	private static String novoToken() {
+		byte[] bytes = new byte[BYTES_DO_TOKEN];
+		ALEATORIO.nextBytes(bytes);
+		return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 	}
 
 	/** Qualquer texto vira um hash de 32 bytes, então um token malformado só não é encontrado. */
