@@ -4,6 +4,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Objects;
 
 import org.springframework.web.server.ResponseStatusException;
@@ -56,6 +57,17 @@ public class OrdemServico {
 
 	private LocalDate previsaoEntrega;
 
+	/** A OS original, quando esta é um retorno em garantia. */
+	@Column(updatable = false)
+	private Long osGarantiaDeId;
+
+	private Integer garantiaDias;
+
+	/** Último dia coberto, inclusive, na data local da loja. */
+	private LocalDate garantiaAte;
+
+	private Instant entregueEm;
+
 	@Column(updatable = false)
 	private Long criadoPor;
 
@@ -70,12 +82,13 @@ public class OrdemServico {
 	protected OrdemServico() {
 	}
 
-	static OrdemServico nova(Long empresaId, long numero, Long equipamentoId, EntradaDoAparelho entrada,
-			Long criadoPor) {
+	static OrdemServico nova(Long empresaId, long numero, Long equipamentoId, Long osGarantiaDeId,
+			EntradaDoAparelho entrada, Long criadoPor) {
 		OrdemServico os = new OrdemServico();
 		os.empresaId = empresaId;
 		os.numero = numero;
 		os.equipamentoId = equipamentoId;
+		os.osGarantiaDeId = osGarantiaDeId;
 		os.status = StatusOS.RECEBIDA;
 		os.defeitoRelatado = entrada.defeitoRelatado();
 		os.estadoEntrada = entrada.estadoEntrada();
@@ -127,6 +140,25 @@ public class OrdemServico {
 			case RECUSADO -> status == StatusOS.AGUARDANDO_APROVACAO;
 			case REPARADO -> status == StatusOS.EM_REPARO;
 		};
+	}
+
+	/**
+	 * Devolve o aparelho. Se foi reparado, a garantia começa na data local da entrega e cobre
+	 * {@code garantiaDias} dias depois dela: entregue em 01/03 com 90 dias, vale até 30/05.
+	 * Os valores são gravados uma vez e nunca recalculados.
+	 */
+	void entregar(Instant agora, ZoneId fusoDaLoja, int garantiaDias) {
+		mudarPara(StatusOS.ENTREGUE, null);
+		entregueEm = agora;
+		if (resultado == ResultadoOS.REPARADO) {
+			this.garantiaDias = garantiaDias;
+			garantiaAte = agora.atZone(fusoDaLoja).toLocalDate().plusDays(garantiaDias);
+		}
+	}
+
+	/** Só um aparelho entregue como reparado tem garantia. */
+	boolean temGarantia() {
+		return garantiaAte != null;
 	}
 
 	/** Recebe orçamento no diagnóstico, numa revisão durante o reparo ou depois de uma recusa. */
@@ -198,6 +230,22 @@ public class OrdemServico {
 
 	public Instant getCriadoEm() {
 		return criadoEm;
+	}
+
+	public Long getOsGarantiaDeId() {
+		return osGarantiaDeId;
+	}
+
+	public Integer getGarantiaDias() {
+		return garantiaDias;
+	}
+
+	public LocalDate getGarantiaAte() {
+		return garantiaAte;
+	}
+
+	public Instant getEntregueEm() {
+		return entregueEm;
 	}
 
 	public int getVersao() {

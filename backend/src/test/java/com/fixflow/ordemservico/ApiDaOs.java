@@ -105,4 +105,29 @@ class ApiDaOs {
 		}
 	}
 
+	/** OS do aparelho de um cliente novo, orçada, aprovada e reparada: aguardando retirada, versão 6. */
+	long osReparada(MockHttpSession sessao) throws Exception {
+		return osReparada(sessao, novoEquipamento(sessao));
+	}
+
+	long osReparada(MockHttpSession sessao, long equipamentoId) throws Exception {
+		long os = idDe(abrir(sessao, equipamentoId, ""));
+		acao(sessao, os, "iniciar-diagnostico", 0).andExpect(status().isOk());
+		diagnostico(sessao, os, 1, "Tela quebrada").andExpect(status().isOk());
+		mvc.perform(put("/api/ordens/{id}/orcamento/rascunho", os).session(sessao).with(comoNavegador())
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"versao": 2, "itens": [{"tipo": "PECA", "descricao": "Tela", "quantidade": 1,
+						"valorUnitario": 300}]}""")).andExpect(status().isOk());
+		mvc.perform(post("/api/ordens/{id}/orcamento/enviar", os).session(sessao).with(comoNavegador())
+				.contentType(MediaType.APPLICATION_JSON).content("""
+						{"versao": 3}""")).andExpect(status().isOk());
+		long orcamento = jdbc.queryForObject("select max(id) from orcamento where ordem_servico_id = ?", Long.class,
+				os);
+		mvc.perform(post("/api/ordens/{id}/orcamento/{orcamento}/aprovar", os, orcamento).session(sessao)
+				.with(comoNavegador()).contentType(MediaType.APPLICATION_JSON).content("""
+						{"versao": 4, "canal": "BALCAO"}""")).andExpect(status().isOk());
+		acao(sessao, os, "concluir-reparo", 5).andExpect(status().isOk());
+		return os;
+	}
+
 }

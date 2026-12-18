@@ -4,7 +4,9 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 import static org.springframework.http.HttpStatus.FORBIDDEN;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 
+import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -43,15 +45,28 @@ class OrdemServicoService {
 		this.jdbc = jdbc;
 	}
 
-	/** Contador da empresa, depois a OS, depois o histórico (modelagem, regra transacional 5). */
+	/**
+	 * Contador da empresa, depois a OS, depois o histórico (modelagem, regra transacional 5).
+	 * Um retorno em garantia aponta para a OS original, que precisa ser do mesmo aparelho e ter garantia.
+	 */
 	@Transactional
-	OrdemServico abrir(UsuarioAutenticado usuario, long equipamentoId, EntradaDoAparelho entrada,
-			String observacao) {
+	OrdemServico abrir(UsuarioAutenticado usuario, long equipamentoId, Long osGarantiaDeId,
+			EntradaDoAparelho entrada, String observacao) {
 		ordens.buscarAparelho(equipamentoId, usuario.empresaId())
 				.orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Equipamento não encontrado"));
+		if (osGarantiaDeId != null) {
+			OrdemServico original = ordens.findByIdAndEmpresaId(osGarantiaDeId, usuario.empresaId())
+					.orElseThrow(OrdemServicoService::naoEncontrada);
+			if (!original.temGarantia()) {
+				throw new ResponseStatusException(CONFLICT, "Só um aparelho entregue como reparado tem garantia");
+			}
+			if (!original.getEquipamentoId().equals(equipamentoId)) {
+				throw new ResponseStatusException(CONFLICT, "A garantia é do aparelho da OS original");
+			}
+		}
 		long numero = proximoNumero(usuario.empresaId());
-		OrdemServico os = ordens.save(
-				OrdemServico.nova(usuario.empresaId(), numero, equipamentoId, entrada, usuario.id()));
+		OrdemServico os = ordens.save(OrdemServico.nova(usuario.empresaId(), numero, equipamentoId, osGarantiaDeId,
+				entrada, usuario.id()));
 		historico.save(HistoricoOS.interno(os, null, observacao, usuario.id()));
 		return os;
 	}
@@ -59,6 +74,12 @@ class OrdemServicoService {
 	@Transactional(readOnly = true)
 	List<OsNaFila> listarAbertas(long empresaId) {
 		return ordens.listarAbertas(empresaId, Limit.of(LIMITE_DA_FILA));
+	}
+
+	/** Todas as OS dos aparelhos do cliente, inclusive as encerradas, da mais nova para a mais antiga. */
+	@Transactional(readOnly = true)
+	List<OsNaFila> listarDoCliente(long empresaId, long clienteId) {
+		return ordens.listarDoCliente(empresaId, clienteId, Limit.of(LIMITE_DA_FILA));
 	}
 
 	@Transactional(readOnly = true)
@@ -92,6 +113,17 @@ class OrdemServicoService {
 				ResultadoOS.REPARADO, observacao);
 	}
 
+	/** A garantia usa o fuso e o prazo padrão da loja no momento da entrega. */
+	@Transactional
+	OsDetalhada entregar(UsuarioAutenticado usuario, long id, int versao, String observacao) {
+		OrdemServico os = travar(usuario, id, versao);
+		StatusOS anterior = os.getStatus();
+		ConfiguracaoDaLoja loja = configuracaoDaLoja(usuario.empresaId());
+		os.entregar(Instant.now(), loja.fuso(), loja.garantiaPadraoDias());
+		historico.save(HistoricoOS.interno(os, anterior, observacao, usuario.id()));
+		return concluir(usuario, os);
+	}
+
 	@Transactional
 	OsDetalhada cancelar(UsuarioAutenticado usuario, long id, int versao, String motivo) {
 		if (usuario.papel() != Papel.DONO) {
@@ -116,7 +148,27 @@ class OrdemServicoService {
 
 	OsDetalhada detalhar(OrdemServico os, long empresaId) {
 		AparelhoDaOS aparelho = ordens.buscarAparelho(os.getEquipamentoId(), empresaId).orElseThrow();
-		return new OsDetalhada(os, aparelho, ordens.listarHistorico(os.getId()), orcamentosDa(os));
+		return new OsDetalhada(os, aparelho, ordens.listarHistorico(os.getId()), orcamentosDa(os),
+				retornoEmGarantia(os, empresaId));
+	}
+
+	/** Dentro do prazo se a data local da abertura do retorno não passa do último dia coberto. */
+	private RetornoEmGarantia retornoEmGarantia(OrdemServico os, long empresaId) {
+		if (os.getOsGarantiaDeId() == null) {
+			return null;
+		}
+		OrdemServico original = ordens.findByIdAndEmpresaId(os.getOsGarantiaDeId(), empresaId).orElseThrow();
+		LocalDate abertura = os.getCriadoEm().atZone(configuracaoDaLoja(empresaId).fuso()).toLocalDate();
+		return new RetornoEmGarantia(original.getId(), original.getNumero(), original.getGarantiaAte(),
+				!abertura.isAfter(original.getGarantiaAte()));
+	}
+
+	private ConfiguracaoDaLoja configuracaoDaLoja(long empresaId) {
+		return jdbc.sql("select fuso_horario, garantia_padrao_dias from empresa where id = :empresaId")
+				.param("empresaId", empresaId)
+				.query((linha, numero) -> new ConfiguracaoDaLoja(ZoneId.of(linha.getString("fuso_horario")),
+						linha.getInt("garantia_padrao_dias")))
+				.single();
 	}
 
 	/** Versões da mais nova para a mais antiga, cada uma com seus itens. */
@@ -165,7 +217,10 @@ class OrdemServicoService {
 	}
 
 	record OsDetalhada(OrdemServico os, AparelhoDaOS aparelho, List<ItemHistorico> historico,
-			List<OrcamentoDaOS> orcamentos) {
+			List<OrcamentoDaOS> orcamentos, RetornoEmGarantia retornoEmGarantia) {
+	}
+
+	private record ConfiguracaoDaLoja(ZoneId fuso, int garantiaPadraoDias) {
 	}
 
 }

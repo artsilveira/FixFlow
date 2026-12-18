@@ -88,7 +88,7 @@ class OrdensServicoTest {
 		UsuarioAutenticado usuario = ordens.usuarioDaSessao(dono);
 
 		// Texto só com espaços passa direto pelo service e é recusado pelo CHECK, depois do contador.
-		assertThatThrownBy(() -> service.abrir(usuario, equipamento,
+		assertThatThrownBy(() -> service.abrir(usuario, equipamento, null,
 				new EntradaDoAparelho("   ", "Riscos", null, null), null))
 				.isInstanceOf(DataIntegrityViolationException.class);
 
@@ -102,7 +102,7 @@ class OrdensServicoTest {
 		UsuarioAutenticado usuario = ordens.usuarioDaSessao(dono);
 		int quantidade = 12;
 
-		List<Long> numeros = ApiDaOs.emParalelo(quantidade, () -> service.abrir(usuario, equipamento,
+		List<Long> numeros = ApiDaOs.emParalelo(quantidade, () -> service.abrir(usuario, equipamento, null,
 				new EntradaDoAparelho("Não liga", "Riscos", null, null), null).getNumero());
 
 		assertThat(numeros).containsExactlyInAnyOrder(

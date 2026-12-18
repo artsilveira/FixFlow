@@ -41,6 +41,17 @@ interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long> {
 	List<OsNaFila> listarAbertas(@Param("empresaId") Long empresaId, Limit limite);
 
 	@Query("""
+			select new com.fixflow.ordemservico.OsNaFila(o.id, o.numero, o.status, o.resultado, e.marca, e.modelo,
+				c.nome, o.criadoEm, o.previsaoEntrega)
+			from OrdemServico o
+				join Equipamento e on e.id = o.equipamentoId
+				join Cliente c on c.id = e.clienteId
+			where o.empresaId = :empresaId and c.id = :clienteId
+			order by o.numero desc""")
+	List<OsNaFila> listarDoCliente(@Param("empresaId") Long empresaId, @Param("clienteId") Long clienteId,
+			Limit limite);
+
+	@Query("""
 			select new com.fixflow.ordemservico.ItemHistorico(h.statusAnterior, h.statusNovo, h.observacao,
 				u.nome, h.criadoEm)
 			from HistoricoOS h left join Usuario u on u.id = h.usuarioId
