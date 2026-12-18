@@ -148,7 +148,7 @@ class OrdemServicoController {
 			String estadoEntrada, String acessorios, String diagnostico, LocalDate previsaoEntrega,
 			Instant criadoEm, Instant entregueEm, Integer garantiaDias, LocalDate garantiaAte, int versao,
 			AparelhoDaOS aparelho, List<ItemHistorico> historico, List<OrcamentoDaOS> orcamentos,
-			RetornoEmGarantia retornoEmGarantia) {
+			RetornoEmGarantia retornoEmGarantia, LinkPublico linkPublico) {
 
 		static OsResponse de(OsDetalhada detalhe) {
 			OrdemServico os = detalhe.os();
@@ -156,7 +156,7 @@ class OrdemServicoController {
 					os.getDefeitoRelatado(), os.getEstadoEntrada(), os.getAcessorios(), os.getDiagnostico(),
 					os.getPrevisaoEntrega(), os.getCriadoEm(), os.getEntregueEm(), os.getGarantiaDias(),
 					os.getGarantiaAte(), os.getVersao(), detalhe.aparelho(), detalhe.historico(), detalhe.orcamentos(),
-					detalhe.retornoEmGarantia());
+					detalhe.retornoEmGarantia(), detalhe.linkPublico());
 		}
 
 	}

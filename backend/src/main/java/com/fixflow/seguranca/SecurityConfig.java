@@ -51,7 +51,7 @@ class SecurityConfig {
 				.authorizeHttpRequests(rotas -> rotas
 						.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
 						.requestMatchers(HttpMethod.POST, "/api/cadastro", "/api/auth/login").permitAll()
-						.requestMatchers(HttpMethod.GET, "/api/auth/csrf").permitAll()
+						.requestMatchers(HttpMethod.GET, "/api/auth/csrf", "/api/publico/**").permitAll()
 						.requestMatchers("/api/usuarios/**").hasRole("DONO")
 						.anyRequest().authenticated())
 				.exceptionHandling(erros -> erros.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
@@ -59,7 +59,8 @@ class SecurityConfig {
 						.logoutUrl("/api/auth/logout")
 						.logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
 				.addFilterAfter(new SessaoUsuarioFilter(usuarios), SecurityContextHolderFilter.class)
-				.addFilterBefore(new LimitePorIpFilter(), CsrfFilter.class)
+				.addFilterBefore(LimitePorIpFilter.contraForcaBruta(), CsrfFilter.class)
+				.addFilterBefore(LimitePorIpFilter.paginasPublicas(), CsrfFilter.class)
 				.formLogin(AbstractHttpConfigurer::disable)
 				.httpBasic(AbstractHttpConfigurer::disable);
 		return http.build();

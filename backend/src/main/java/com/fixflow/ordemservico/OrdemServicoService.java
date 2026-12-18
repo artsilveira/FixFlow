@@ -36,14 +36,17 @@ class OrdemServicoService {
 	private final HistoricoOSRepository historico;
 	private final OrcamentoRepository orcamentos;
 	private final OrcamentoItemRepository itens;
+	private final AcessoPublicoRepository acessos;
 	private final JdbcClient jdbc;
 
 	OrdemServicoService(OrdemServicoRepository ordens, HistoricoOSRepository historico,
-			OrcamentoRepository orcamentos, OrcamentoItemRepository itens, JdbcClient jdbc) {
+			OrcamentoRepository orcamentos, OrcamentoItemRepository itens, AcessoPublicoRepository acessos,
+			JdbcClient jdbc) {
 		this.ordens = ordens;
 		this.historico = historico;
 		this.orcamentos = orcamentos;
 		this.itens = itens;
+		this.acessos = acessos;
 		this.jdbc = jdbc;
 	}
 
@@ -131,23 +134,28 @@ class OrdemServicoService {
 				ResultadoOS.REPARADO, observacao);
 	}
 
-	/** A garantia usa o fuso e o prazo padrão da loja no momento da entrega. */
+	/** A garantia usa o fuso e o prazo padrão da loja no momento da entrega. A entrega revoga o link. */
 	@Transactional
 	OsDetalhada entregar(UsuarioAutenticado usuario, long id, int versao, String observacao) {
 		OrdemServico os = travar(usuario, id, versao);
 		StatusOS anterior = os.getStatus();
 		ConfiguracaoDaLoja loja = configuracaoDaLoja(usuario.empresaId());
-		os.entregar(Instant.now(), loja.fuso(), loja.garantiaPadraoDias());
+		Instant agora = Instant.now();
+		os.entregar(agora, loja.fuso(), loja.garantiaPadraoDias());
+		acessos.revogarDaOs(os.getId(), agora);
 		historico.save(HistoricoOS.interno(os, anterior, observacao, usuario.id()));
 		return concluir(usuario, os);
 	}
 
+	/** O cancelamento revoga o link. */
 	@Transactional
 	OsDetalhada cancelar(UsuarioAutenticado usuario, long id, int versao, String motivo) {
 		if (usuario.papel() != Papel.DONO) {
 			throw new ResponseStatusException(FORBIDDEN, "Só o dono cancela uma OS");
 		}
-		return transicionar(usuario, travar(usuario, id, versao), StatusOS.CANCELADA, null, motivo);
+		OrdemServico os = travar(usuario, id, versao);
+		acessos.revogarDaOs(os.getId(), Instant.now());
+		return transicionar(usuario, os, StatusOS.CANCELADA, null, motivo);
 	}
 
 	OsDetalhada transicionar(UsuarioAutenticado usuario, OrdemServico os, StatusOS destino,
@@ -166,8 +174,12 @@ class OrdemServicoService {
 
 	OsDetalhada detalhar(OrdemServico os, long empresaId) {
 		AparelhoDaOS aparelho = ordens.buscarAparelho(os.getEquipamentoId(), empresaId).orElseThrow();
+		LinkPublico link = acessos.findByOrdemServicoIdAndRevogadoEmIsNull(os.getId())
+				.filter(acesso -> acesso.valeEm(Instant.now()))
+				.map(LinkPublico::de)
+				.orElse(null);
 		return new OsDetalhada(os, aparelho, ordens.listarHistorico(os.getId()), orcamentosDa(os),
-				retornoEmGarantia(os, empresaId));
+				retornoEmGarantia(os, empresaId), link);
 	}
 
 	/** Dentro do prazo se a data local da abertura do retorno não passa do último dia coberto. */
@@ -239,7 +251,7 @@ class OrdemServicoService {
 	}
 
 	record OsDetalhada(OrdemServico os, AparelhoDaOS aparelho, List<ItemHistorico> historico,
-			List<OrcamentoDaOS> orcamentos, RetornoEmGarantia retornoEmGarantia) {
+			List<OrcamentoDaOS> orcamentos, RetornoEmGarantia retornoEmGarantia, LinkPublico linkPublico) {
 	}
 
 	private record ConfiguracaoDaLoja(ZoneId fuso, int garantiaPadraoDias) {

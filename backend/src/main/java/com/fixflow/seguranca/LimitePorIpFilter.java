@@ -3,6 +3,7 @@ package com.fixflow.seguranca;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Set;
+import java.util.function.Predicate;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -14,20 +15,40 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Limita por IP os endpoints que calculam bcrypt, antes desse cálculo.
+ * Limita por IP um grupo de endpoints. Cada instância tem sua própria contagem.
  * Atrás de um proxy reverso, o IP real depende de server.forward-headers-strategy.
  */
 class LimitePorIpFilter extends OncePerRequestFilter {
 
 	static final int REQUISICOES_POR_MINUTO = 20;
 
-	private static final Set<String> LIMITADAS = Set.of("/api/auth/login", "/api/auth/senha", "/api/cadastro");
+	static final int CONSULTAS_PUBLICAS_POR_MINUTO = 60;
 
-	private final LimiteDeTentativas limite = new LimiteDeTentativas(REQUISICOES_POR_MINUTO, Duration.ofMinutes(1));
+	private static final Set<String> CALCULAM_BCRYPT = Set.of("/api/auth/login", "/api/auth/senha", "/api/cadastro");
+
+	private final LimiteDeTentativas limite;
+	private final Predicate<HttpServletRequest> limitada;
+
+	private LimitePorIpFilter(int porMinuto, Predicate<HttpServletRequest> limitada) {
+		this.limite = new LimiteDeTentativas(porMinuto, Duration.ofMinutes(1));
+		this.limitada = limitada;
+	}
+
+	/** Os endpoints que calculam bcrypt, limitados antes desse cálculo. */
+	static LimitePorIpFilter contraForcaBruta() {
+		return new LimitePorIpFilter(REQUISICOES_POR_MINUTO,
+				request -> "POST".equals(request.getMethod()) && CALCULAM_BCRYPT.contains(request.getRequestURI()));
+	}
+
+	/** Os endpoints abertos pelo link do cliente, sem login. */
+	static LimitePorIpFilter paginasPublicas() {
+		return new LimitePorIpFilter(CONSULTAS_PUBLICAS_POR_MINUTO,
+				request -> request.getRequestURI().startsWith("/api/publico/"));
+	}
 
 	@Override
 	protected boolean shouldNotFilter(HttpServletRequest request) {
-		return !"POST".equals(request.getMethod()) || !LIMITADAS.contains(request.getRequestURI());
+		return !limitada.test(request);
 	}
 
 	@Override
