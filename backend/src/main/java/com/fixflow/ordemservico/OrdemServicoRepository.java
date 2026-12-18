@@ -51,6 +51,28 @@ interface OrdemServicoRepository extends JpaRepository<OrdemServico, Long> {
 	List<OsNaFila> listarDoCliente(@Param("empresaId") Long empresaId, @Param("clienteId") Long clienteId,
 			Limit limite);
 
+	/**
+	 * Busca em todas as OS da empresa, inclusive as encerradas. {@code padrao} já vem com os curingas
+	 * escapados; {@code numero} e {@code telefone} recebem valores que nunca casam quando não se aplicam.
+	 */
+	@Query("""
+			select new com.fixflow.ordemservico.OsNaFila(o.id, o.numero, o.status, o.resultado, e.marca, e.modelo,
+				c.nome, o.criadoEm, o.previsaoEntrega)
+			from OrdemServico o
+				join Equipamento e on e.id = o.equipamentoId
+				join Cliente c on c.id = e.clienteId
+			where o.empresaId = :empresaId and (
+				o.numero = :numero
+				or c.telefone like :telefone
+				or cast(function('sem_acento', c.nome) as String)
+					like cast(function('sem_acento', :padrao) as String) escape '\\'
+				or cast(function('sem_acento', concat(e.marca, ' ', e.modelo)) as String)
+					like cast(function('sem_acento', :padrao) as String) escape '\\'
+				or lower(e.numeroSerie) like lower(:padrao) escape '\\')
+			order by o.numero desc""")
+	List<OsNaFila> buscar(@Param("empresaId") Long empresaId, @Param("numero") long numero,
+			@Param("telefone") String telefone, @Param("padrao") String padrao, Limit limite);
+
 	@Query("""
 			select new com.fixflow.ordemservico.ItemHistorico(h.statusAnterior, h.statusNovo, h.observacao,
 				u.nome, h.criadoEm)
